@@ -129,9 +129,9 @@ describe('preset doom calibration (stated vs model-implied, net mode)', () => {
     yampolskiy: { ext: [0.95, 1] },
     yudkowsky: { ext: [0.9, 1] },
     kokotajlo: { total: [0.6, 0.8] },
-    lifland: { ext: [0.2, 0.4], total: [0.4, 0.6] },
+    lifland: { ext: [0.15, 0.35], total: [0.45, 0.7] },
     bengio: { ext: [0.12, 0.32] },
-    christiano: { ext: [0.08, 0.26] },
+    christiano: { ext: [0.08, 0.26], total: [0.3, 0.55] },
     acx: { ext: [0.1, 0.3] },
     hinton: { ext: [0.08, 0.28] },
     anthropic: { total: [0.15, 0.35] },
@@ -141,6 +141,8 @@ describe('preset doom calibration (stated vs model-implied, net mode)', () => {
     tegmark: { total: [0.6, 0.9] },
     hendrycks: { total: [0.6, 0.85] },
     ord: { total: [0.05, 0.25] },
+    buterin: { ext: [0.04, 0.16] },
+    greenblatt: { ext: [0.06, 0.2], total: [0.32, 0.58] },
   };
 
   it('every banded preset lands inside its stated reading', () => {
