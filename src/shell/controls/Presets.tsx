@@ -74,19 +74,31 @@ function displayName(p: Preset): string {
 // are always shown above people (the two groups render under separate subheaders).
 const ESTEEM_ORDER = [
   // labs & orgs
-  'openai', 'deepmind', 'anthropic', 'meta', 'xai', 'aifp',
+  'openai', 'deepmind', 'anthropic', 'microsoft', 'meta', 'xai', 'aifp',
   // people
-  'hinton', 'bengio', 'tegmark', 'lecun', 'sutskever', 'yudkowsky', 'christiano',
-  'andreessen', 'acx', 'ord', 'kokotajlo', 'hendrycks', 'yampolskiy', 'lifland',
+  'hinton', 'bengio', 'russell', 'tegmark', 'lecun', 'sutskever', 'yudkowsky',
+  'christiano', 'andreessen', 'buterin', 'acx', 'ord', 'kokotajlo', 'hendrycks',
+  'yampolskiy', 'lifland', 'greenblatt',
 ];
+
+// The featured set leads the dropdown and is all the carousel cycles through: the
+// frontier labs plus people whose views carry weight on credibility (a track record
+// on AI progress or safety) and influence, chosen on those merits rather than to
+// balance viewpoints. Everything else stays one click away under "More".
+const FEATURED = new Set([
+  'openai', 'deepmind', 'anthropic', 'xai', 'meta',
+  'hinton', 'bengio', 'russell', 'sutskever', 'yudkowsky', 'christiano', 'kokotajlo',
+]);
 const esteemRank = (id: string) => {
   const i = ESTEEM_ORDER.indexOf(id);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 };
 const byEsteem = (a: Preset, b: Preset) => esteemRank(a.id) - esteemRank(b.id);
 
-const labsAndOrgs = presets.filter((p) => p.category === 'lab' || p.category === 'org').sort(byEsteem);
-const people = presets.filter((p) => p.category === 'person').sort(byEsteem);
+const isLabOrOrg = (p: Preset) => p.category === 'lab' || p.category === 'org';
+const featured = presets.filter((p) => FEATURED.has(p.id)).sort(byEsteem);
+const moreLabsAndOrgs = presets.filter((p) => !FEATURED.has(p.id) && isLabOrOrg(p)).sort(byEsteem);
+const morePeople = presets.filter((p) => !FEATURED.has(p.id) && !isLabOrOrg(p)).sort(byEsteem);
 
 function presetItem(p: Preset, ev: number) {
   return (
@@ -103,10 +115,11 @@ function presetItem(p: Preset, ev: number) {
   );
 }
 
-// Carousel order: alternate a lab/org with the next-most-esteemed person, so the
-// most prominent labs and people lead together; once labs run out, the remaining
-// (less prominent) people trail before the whole sequence loops.
+// Carousel order: the featured set only, alternating a lab/org with the
+// next-most-esteemed person so labs and people lead together.
 const CAROUSEL_ORDER: Preset[] = (() => {
+  const labsAndOrgs = featured.filter(isLabOrOrg);
+  const people = featured.filter((p) => !isLabOrOrg(p));
   const out: Preset[] = [];
   const n = Math.min(labsAndOrgs.length, people.length);
   for (let i = 0; i < n; i++) {
@@ -306,10 +319,12 @@ export function Presets() {
             sx={{ fontFamily: fonts.display, fontSize: '0.84rem', '& .MuiSelect-select': { display: 'flex', alignItems: 'center' } }}
             MenuProps={{ slotProps: { paper: { sx: { maxHeight: 420, bgcolor: c.panel, border: `1px solid ${c.line}` } } } }}
           >
-            <ListSubheader sx={{ ...sectionLabel, bgcolor: c.panel, lineHeight: '28px', color: c.faint }}>Labs &amp; orgs</ListSubheader>
-            {labsAndOrgs.map((p) => presetItem(p, presetEv[p.id]))}
-            <ListSubheader sx={{ ...sectionLabel, bgcolor: c.panel, lineHeight: '28px', color: c.faint }}>People</ListSubheader>
-            {people.map((p) => presetItem(p, presetEv[p.id]))}
+            <ListSubheader sx={{ ...sectionLabel, bgcolor: c.panel, lineHeight: '28px', color: c.faint }}>Featured</ListSubheader>
+            {featured.map((p) => presetItem(p, presetEv[p.id]))}
+            <ListSubheader sx={{ ...sectionLabel, bgcolor: c.panel, lineHeight: '28px', color: c.faint }}>More labs &amp; orgs</ListSubheader>
+            {moreLabsAndOrgs.map((p) => presetItem(p, presetEv[p.id]))}
+            <ListSubheader sx={{ ...sectionLabel, bgcolor: c.panel, lineHeight: '28px', color: c.faint }}>More people</ListSubheader>
+            {morePeople.map((p) => presetItem(p, presetEv[p.id]))}
           </Select>
         </FormControl>
 
