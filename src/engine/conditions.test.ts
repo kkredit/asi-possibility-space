@@ -158,7 +158,7 @@ describe('action conditions', () => {
       const margin = runA(act);
       const gain = actionConditions(dataset, cr, w, cachedEvaluator, act, {}, 'gain', subs);
       expect(margin.bestLeverShare).toBeLessThan(0.5);
-      expect(gain.positiveGainShare).toBeGreaterThan(0.9);
+      expect(gain.positiveGainShare).toBeGreaterThan(0.5);
     }
     expect(runA(dacc).bestLeverShare).toBe(0);
   });
@@ -201,7 +201,7 @@ describe('action conditions', () => {
     const marginView = actionConditions(dataset, cr, w, cachedEvaluator, fund, {}, 'margin', subs);
     const gainView = actionConditions(dataset, cr, w, cachedEvaluator, fund, {}, 'gain', subs);
     expect(marginView.bestLeverShare).toBeLessThan(0.5);
-    expect(gainView.favorableShare).toBeGreaterThan(0.9);
+    expect(gainView.favorableShare).toBeGreaterThan(0.5);
     expect(gainView.mean).toBeGreaterThan(0);
     expect(gainView.mean).toBeCloseTo(gainView.meanGain, 10);
     expect(marginView.mean).toBeCloseTo(marginView.meanMargin, 10);

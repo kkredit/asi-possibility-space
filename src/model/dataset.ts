@@ -749,14 +749,12 @@ function expandCoordination(base: CachedCell): CachedCell[] {
 // CONTROL or a verified-ALIGNED world the defection DOMINATES: once the system defects,
 // every prior consideration (the leash, the "alignment," concentration, coordination)
 // is void — we're in an uncontained misaligned-ASI takeover, i.e. the DOOM outcome. So
-// both deltas are large enough to collapse those worlds to ≈ doom (the clamp floors
-// them there). It barely moves an already-DOOMED world and is moot under a BENIGN
-// attractor. (Doom itself barely varies with offense/defense or power — the threat is
-// from within — so a near-uniform collapse is consistent with the doom narrative.)
-const deceptionDelta: Record<Corner, ValueTuple> = {
+// the deceptive variant of those cells takes the value of its DOOM SIBLING (the same
+// scenario with alignment-in-time = no, control = no, at the same takeoff and
+// coordination), plus the same small shift a deceptive doom cell gets. It barely moves
+// an already-DOOMED world and is moot under a BENIGN attractor.
+const deceptionDelta: Record<'doom' | 'benign', ValueTuple> = {
   doom: [-0.03, 0.0, -0.03, -0.02],
-  control: [-1.8, -1.3, -1.0, -1.5],
-  aligned: [-1.9, -1.3, -1.3, -1.8],
   benign: [0.0, 0.0, 0.02, 0.0],
 };
 const deceptionClause: Record<Corner, string> = {
@@ -766,25 +764,39 @@ const deceptionClause: Record<Corner, string> = {
   benign: 'Deception is moot: orthogonality fails, so the capable systems are benign rather than scheming.',
 };
 
-/** Expand one cell into its deception = {faithful, deceptive} variants. */
-function expandDeception(base: CachedCell): CachedCell[] {
+const tupleOf = (c: CachedCell): ValueTuple => {
+  const { survival, agency, suffering, flourishing } = c.outcome.value;
+  return [survival, agency, suffering, flourishing];
+};
+const scenarioKey = (s: Scenario): string =>
+  Object.entries(s)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('|');
+
+/** Expand one cell into its deception = {faithful, deceptive} variants. `doomValue`
+ *  looks up the value of a scenario's doom sibling at the same expansion stage. */
+function expandDeception(base: CachedCell, doomValue: (s: Scenario) => ValueTuple): CachedCell[] {
   const corner = cornerOf(base.scenario);
-  const { survival, agency, suffering, flourishing } = base.outcome.value;
-  const tuple: ValueTuple = [survival, agency, suffering, flourishing];
+  const tuple = tupleOf(base);
   const conf = base.outcome.confidence ?? 0.4;
   const make = (deception: string, [s, a, su, f]: ValueTuple, narrative: string): CachedCell => ({
     scenario: { ...base.scenario, deception },
     outcome: { narrative, value: { survival: s, agency: a, suffering: su, flourishing: f }, confidence: conf },
   });
+  const deceptive =
+    corner === 'control' || corner === 'aligned'
+      ? shiftTuple(doomValue(base.scenario), deceptionDelta.doom)
+      : shiftTuple(tuple, deceptionDelta[corner]);
   return [
     make('faithful', tuple, base.outcome.narrative),
-    make('deceptive', shiftTuple(tuple, deceptionDelta[corner]), `${base.outcome.narrative} ${deceptionClause[corner]}`),
+    make('deceptive', deceptive, `${base.outcome.narrative} ${deceptionClause[corner]}`),
   ];
 }
 
 // Takeover severity applies wherever a misaligned takeover actually HAPPENS: the
 // DOOM corner always, and the deceptive-defection variants of ALIGNED/CONTROL
-// (their values already collapsed to ≈ doom — same takeover, same question). It is
+// (valued as their doom sibling — same takeover, same question). It is
 // moot in benign worlds and in faithful aligned/control worlds (no takeover), where
 // both states share the cell unchanged. Subjugation lifts survival well above the
 // extinction band (humanity persists, at the system's sufferance) while agency stays
@@ -821,10 +833,15 @@ function expandSeverity(base: CachedCell): CachedCell[] {
 
 // The full 3,456-cell space:
 // base × {fast,medium,slow} × {none,regime} × {faithful,deceptive} × {extinction,subjugation}.
-const cachedOutcomes: CachedCell[] = baseCells
-  .flatMap(expandTakeoff)
-  .flatMap(expandCoordination)
-  .flatMap(expandDeception)
+const preDeception: CachedCell[] = baseCells.flatMap(expandTakeoff).flatMap(expandCoordination);
+const preDeceptionByKey = new Map(preDeception.map((c) => [scenarioKey(c.scenario), c]));
+const doomSiblingValue = (s: Scenario): ValueTuple => {
+  const sibling = preDeceptionByKey.get(scenarioKey({ ...s, alignmentInTime: 'no', controlDeployed: 'no' }));
+  if (!sibling) throw new Error(`no doom sibling for ${scenarioKey(s)}`);
+  return tupleOf(sibling);
+};
+const cachedOutcomes: CachedCell[] = preDeception
+  .flatMap((c) => expandDeception(c, doomSiblingValue))
   .flatMap(expandSeverity);
 
 // ============================================================================
