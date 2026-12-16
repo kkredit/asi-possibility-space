@@ -41,7 +41,7 @@ really has is left to the slider/couplings rather than baked into the taxonomy. 
 made the control gate honest — it's what lets a control-pessimist's stated p(doom)
 be reproduced by the model (see [`MODEL.md`](MODEL.md) and the preset calibration).
 The three factors setting the logical archetype (1, 6, 7) are well-chosen; deception
-now splits each archetype in two (eight régimes in the `archetype` evaluator). *All else equal, a new influenceable or contingent factor is worth
+now splits each archetype in two (eleven régimes in the `archetype` evaluator, with takeover severity). *All else equal, a new influenceable or contingent factor is worth
 more than a new objective one* — but deception earned its objective slot by changing
 the *meaning* of an existing gate rather than adding an independent pull.
 
@@ -80,7 +80,7 @@ and arguable.
 | Candidate | Kind | States | Verdict | One-line reason |
 |-----------|------|:---:|:---:|-----------------|
 | **Coordination regime achieved** | influenceable | 2 | ✅ **Added** | Now factor #8 — fills the influenceable gap; `computeGovernance` targets it; causes 6 & 7 via couplings + Bayes net |
-| **Deceptive alignment / sharp left turn** | objective | 2 | ✅ **Added** | Factor #9 — gates whether deployed control can be trusted; corner-dependent value (guts CONTROL, falsifies ALIGNED). Closed the control-pessimist p(doom) gap |
+| **Deceptive alignment / sharp left turn** | objective | 2 | ✅ **Added** | Factor #9 — gates whether deployed control can be trusted; corner-dependent value (CONTROL takes its DOOM sibling's value, ALIGNED takes a small penalty). Closed the control-pessimist p(doom) gap |
 | **Competitive race pressure** | contingent | 2–3 | **Med-High** | Fills the contingent gap; drives whether 6 & 7 land in time |
 | **Warning shot occurs** | contingent | 2 | **Medium** | A real driver of response, but acts *through* 6/7 — maybe a coupling, not a factor |
 | **Timeline to ASI** | objective | 3 | **Low-Med** | Largely collinear with takeoff speed |
@@ -94,8 +94,10 @@ and arguable.
 The model used to treat "control deployed = yes" as straightforwardly reducing risk.
 But the central reason control might *fail* is a system that behaves under evaluation
 and defects once decisively capable. It's now explicit, with a **corner-dependent**
-value delta (`expandDeception`): the `deceptive` state guts a CONTROL world (the leash
-watched a mask) and falsifies a verified-ALIGNED one, while barely moving DOOM/BENIGN.
+value delta (`expandDeception`): a `deceptive` CONTROL world takes the value of its DOOM
+sibling (the leash watched a mask), a `deceptive` ALIGNED world takes only a small penalty,
+and DOOM/BENIGN barely move. Deception's bearing on whether alignment is genuinely solved is
+probabilistic (couplings and the Bayes-net CPT), not a value delta.
 This was the missing parameter behind the stated-vs-model p(doom) gap — a
 control-pessimist with high deception credence (e.g. Kokotajlo) now sees their doom
 mass rise toward their stated number. Cost: ×2 → 1,728 scenarios.

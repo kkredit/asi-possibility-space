@@ -23,9 +23,15 @@ export function withMarginal(
   return out;
 }
 
+/** A push of strength `magnitude` closes that share of the gap between the target
+ *  state's probability and 1, so the same push yields less the nearer it is to done. */
+function pushed(p: number, magnitude: number): number {
+  return p + magnitude * (1 - p);
+}
+
 /**
- * Apply an action's deltas to a copy of the credences. Each delta moves
- * probability mass toward a target state by its magnitude; the remaining mass is
+ * Apply an action's deltas to a copy of the credences. Each delta moves the target
+ * state's probability a share of the way to 1 (see `pushed`); the remaining mass is
  * redistributed across the other states in proportion to their prior weights.
  */
 export function applyAction(credences: Credences, action: Action): Credences {
@@ -35,7 +41,7 @@ export function applyAction(credences: Credences, action: Action): Credences {
   for (const delta of action.deltas) {
     const dist = next[delta.factor];
     if (!dist || dist[delta.towardState] === undefined) continue;
-    next[delta.factor] = withMarginal(dist, delta.towardState, dist[delta.towardState] + delta.magnitude);
+    next[delta.factor] = withMarginal(dist, delta.towardState, pushed(dist[delta.towardState], delta.magnitude));
   }
   return next;
 }
@@ -59,7 +65,7 @@ export function applyActionWithSubfactors(
     for (const d of action.subDeltas) {
       const dist = sub[d.subfactor];
       if (!dist || dist[d.towardState] === undefined) continue;
-      sub[d.subfactor] = withMarginal(dist, d.towardState, dist[d.towardState] + d.magnitude);
+      sub[d.subfactor] = withMarginal(dist, d.towardState, pushed(dist[d.towardState], d.magnitude));
     }
   }
   let cred: Credences = { ...credences };
@@ -67,7 +73,7 @@ export function applyActionWithSubfactors(
     if (derived.has(delta.factor)) continue;
     const dist = cred[delta.factor];
     if (!dist || dist[delta.towardState] === undefined) continue;
-    cred[delta.factor] = withMarginal(dist, delta.towardState, dist[delta.towardState] + delta.magnitude);
+    cred[delta.factor] = withMarginal(dist, delta.towardState, pushed(dist[delta.towardState], delta.magnitude));
   }
   cred = deriveCredences(dataset, cred, sub);
   return { credences: cred, subCredences: sub };

@@ -99,6 +99,23 @@ describe('doJoint', () => {
   });
 });
 
+describe('independenceJoint', () => {
+  it('carries exactly the slider marginals: couplings shape co-occurrence only', () => {
+    const j = independenceJoint(dataset, cr);
+    for (const f of dataset.factors) {
+      const m = marginal(j, [f.id]);
+      for (const st of f.states) expect(m[st.id]).toBeCloseTo(cr[f.id][st.id], 8);
+    }
+  });
+
+  it('keeps the couplings’ associations', () => {
+    const j = independenceJoint(dataset, cr);
+    const m = marginal(j, ['takeoff', 'powerConcentration']);
+    const concentratedGivenFast = m['fast|concentrated'] / (m['fast|concentrated'] + m['fast|diffuse']);
+    expect(concentratedGivenFast).toBeGreaterThan(cr.powerConcentration.concentrated + 0.05);
+  });
+});
+
 describe('shiftJoint', () => {
   it('lands the target marginal exactly when the joint carries the `from` marginal', () => {
     const to: Credences = { ...cr, controlDeployed: { yes: 0.65, no: 0.35 } };
@@ -143,7 +160,7 @@ describe('actions as interventions', () => {
     const control = ranked.find((r) => r.action.id === 'standardizeControl')!;
     const row = sensitivity(dataset, cr, w, cachedEvaluator, {}, raked).find((r) => r.factorId === 'controlDeployed')!;
     const evForcedYes = row.bestStateId === 'yes' ? row.evHigh : row.evLow;
-    const lambda = 0.2 / (1 - cr.controlDeployed.yes);
+    const lambda = action('standardizeControl').deltas[0].magnitude;
     expect(control.evGain).toBeCloseTo(lambda * (evForcedYes - baselineEv), 10);
   });
 });

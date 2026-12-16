@@ -189,7 +189,9 @@ export interface BayesNet {
 export interface ActionDelta {
   factor: FactorId;
   towardState: StateId;
-  /** Absolute probability shift in [0,1] applied to the target state. */
+  /** Strength of the push in [0,1]: the share of the remaining gap to certainty
+   *  it closes (p → p + magnitude·(1 − p)). Equivalently, the chance the push
+   *  succeeds in forcing the target state. */
   magnitude: number;
 }
 
@@ -249,7 +251,7 @@ export type SubCredences = Record<SubfactorId, Record<StateId, number>>;
  *
  *  - `cpt`: P(parent-state | sub-state combo) marginalized over the sub-credences
  *    (keys are sub-states joined by '|' in `parents` order, like Bayes-net CPTs).
- *  - `gatedOdds`: binary parent; odds(yes) = baseOdds × ∏ E[term multiplier],
+ *  - `gatedOdds`: binary parent; P(yes) = E[σ(baseOdds × ∏ term multiplier)],
  *    where each term's multiplier depends on a research area's state AND its
  *    objective gate's state (key `"areaState|gateState"`), expectation taken
  *    over the current sub- (and, for factor gates, main) credences.

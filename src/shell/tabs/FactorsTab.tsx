@@ -53,7 +53,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
     const subRows = subCredences
       ? subfactorSensitivity(dataset, credences, subCredences, sensWeights, evaluator, pins, makeJoint)
       : [];
-    return [...factorRows, ...subRows].sort((a, b) => b.swing - a.swing);
+    return [...factorRows, ...subRows].sort((a, b) => b.stake - a.stake);
   }, [credences, subCredences, sensWeights, evaluator, pins, jointProbability, makeJoint]);
 
   // ── interventional contrast: "under what conditions is factor = state favorable?" ─

@@ -9,7 +9,7 @@ import type { Scenario } from './types';
  *   CONTROL  holds ∧ ¬aligned ∧ control deployed         → misaligned but leashed
  *   DOOM     holds ∧ ¬aligned ∧ ¬control                 → uncontained misaligned ASI
  *
- * This is the one shared classifier behind the cached-cell expansion (dataset.ts),
+ * This is the one shared classifier (plus the takeover predicate) behind the cached-cell expansion (dataset.ts),
  * the archetype evaluator, and the doc-mining scripts.
  */
 export const CORNERS = ['doom', 'control', 'aligned', 'benign'] as const;
@@ -28,4 +28,12 @@ export function classifyCorner(scenario: Scenario): Corner | undefined {
   if (align === 'yes') return 'aligned';
   if (ctrl === 'yes') return 'control';
   return 'doom';
+}
+
+/** Whether a misaligned takeover happens: always in the DOOM corner, and in the
+ *  CONTROL corner when deception is the default (the leash was watching a mask).
+ *  ALIGNED worlds are genuinely aligned, and BENIGN ones have nothing to take over. */
+export function isTakeover(scenario: Scenario): boolean {
+  const c = classifyCorner(scenario);
+  return c === 'doom' || (c === 'control' && scenario.deception === 'deceptive');
 }

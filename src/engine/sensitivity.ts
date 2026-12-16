@@ -3,17 +3,68 @@ import { analyze } from '@engine/analyze';
 import { doJoint, independenceJoint } from '@engine/intervene';
 import type { Pins } from '@engine/scenarios';
 
+/** One state of a tornado row: the EV if the factor took it, and how likely it is now. */
+export interface SensitivityState {
+  stateId: string;
+  label: string;
+  /** Current probability of this state. */
+  p: number;
+  /** EV with the factor set to this state. */
+  ev: number;
+}
+
 export interface SensitivityRow {
   factorId: string;
   label: string;
   kind: FactorKind;
-  /** EV when this factor is pinned to its best/worst state, others left as-is. */
+  states: SensitivityState[];
+  /** EV at the current beliefs (the point every row departs from). */
+  evNow: number;
+  /** EV at the factor's worst / best state. */
   evLow: number;
   evHigh: number;
   bestStateId: string;
   worstStateId: string;
-  /** evHigh - evLow: how much EV swings across this factor's states. */
+  /** evHigh - evLow: the full range across states, however unlikely the extremes. */
   swing: number;
+  /**
+   * What is actually at stake at the current beliefs, and the ranking key:
+   *  - objective: the expected size of the EV revision on learning the answer,
+   *    Σ p(state)·|EV(state) − EV now|. A wide range you are already 95% sure
+   *    about is worth little.
+   *  - influenceable / contingent: the gain still available by steering it to its
+   *    best state, evHigh − EV now.
+   */
+  stake: number;
+}
+
+/** Assemble a row from its per-state EVs (shared by the factor and subfactor tornados). */
+export function sensitivityRow(
+  factorId: string,
+  label: string,
+  kind: FactorKind,
+  states: SensitivityState[],
+  evNow: number,
+): SensitivityRow {
+  const best = states.reduce((a, b) => (b.ev > a.ev ? b : a));
+  const worst = states.reduce((a, b) => (b.ev < a.ev ? b : a));
+  const stake =
+    kind === 'objective'
+      ? states.reduce((acc, st) => acc + st.p * Math.abs(st.ev - evNow), 0)
+      : Math.max(0, best.ev - evNow);
+  return {
+    factorId,
+    label,
+    kind,
+    states,
+    evNow,
+    evLow: worst.ev,
+    evHigh: best.ev,
+    bestStateId: best.stateId,
+    worstStateId: worst.stateId,
+    swing: best.ev - worst.ev,
+    stake,
+  };
 }
 
 /**
@@ -38,42 +89,22 @@ export function sensitivity(
   jointProbability?: (s: Scenario) => number,
 ): SensitivityRow[] {
   const base = jointProbability ?? independenceJoint(dataset, credences);
+  const now = analyze(dataset, credences, weights, evaluator, pins, base);
   const rows: SensitivityRow[] = [];
 
   for (const factor of dataset.factors) {
     if (pins[factor.id]) continue; // pinned factors have no swing
-
-    let evLow = Infinity;
-    let evHigh = -Infinity;
-    let bestStateId = factor.states[0].id;
-    let worstStateId = factor.states[0].id;
-
-    for (const state of factor.states) {
-      const ev =
+    const states = factor.states.map((state) => ({
+      stateId: state.id,
+      label: state.label,
+      p: now.scenarios.reduce((acc, sc) => acc + (sc.scenario[factor.id] === state.id ? sc.probability : 0), 0),
+      ev:
         factor.kind === 'objective'
           ? analyze(dataset, credences, weights, evaluator, { ...pins, [factor.id]: state.id }, base).ev
-          : analyze(dataset, credences, weights, evaluator, pins, doJoint(dataset, base, factor.id, state.id)).ev;
-      if (ev > evHigh) {
-        evHigh = ev;
-        bestStateId = state.id;
-      }
-      if (ev < evLow) {
-        evLow = ev;
-        worstStateId = state.id;
-      }
-    }
-
-    rows.push({
-      factorId: factor.id,
-      label: factor.label,
-      kind: factor.kind,
-      evLow,
-      evHigh,
-      bestStateId,
-      worstStateId,
-      swing: evHigh - evLow,
-    });
+          : analyze(dataset, credences, weights, evaluator, pins, doJoint(dataset, base, factor.id, state.id)).ev,
+    }));
+    rows.push(sensitivityRow(factor.id, factor.label, factor.kind, states, now.ev));
   }
 
-  return rows.sort((a, b) => b.swing - a.swing);
+  return rows.sort((a, b) => b.stake - a.stake);
 }

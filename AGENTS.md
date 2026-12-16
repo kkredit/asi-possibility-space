@@ -154,8 +154,9 @@ all 3,456 cells by hand:
    régime-independent delta; coordination's real effect is on the *odds* of
    alignment/control, via the couplings + Bayes net).
 6. **`expandDeception`** splits each into `{faithful, deceptive}` with a
-   *corner-dependent* delta: deception guts a CONTROL world (the leash watched a
-   mask) and falsifies a verified-ALIGNED one, but barely moves DOOM/BENIGN.
+   *corner-dependent* delta: a deceptive CONTROL world takes the value of its
+   DOOM sibling (the leash watched a mask), a deceptive ALIGNED world takes only a small
+   penalty, and DOOM/BENIGN barely move.
 7. `cachedOutcomes = baseCells.flatMap(expandTakeoff).flatMap(expandCoordination).flatMap(expandDeception)`
    → **3,456 cells** (after `expandSeverity`), spanning all 10 factors. A test asserts this count and that
    every enumerated scenario is reasoned.

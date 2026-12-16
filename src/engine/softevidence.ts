@@ -40,15 +40,29 @@ export function reconcileJoint(
   maxIters = 200,
   tol = 1e-12,
 ): ReconciledJoint {
+  return rakeJoint(factors, (s) => bayesNetProbability(net, s, referencePriors), targets, maxIters, tol);
+}
+
+/**
+ * Rake ANY base joint to target marginals by IPF: the result keeps the base joint's
+ * associations (its odds ratios) and carries exactly the targeted marginals. The
+ * base need not be normalized.
+ */
+export function rakeJoint(
+  factors: Factor[],
+  base: (s: Scenario) => number,
+  targets: Marginals,
+  maxIters = 200,
+  tol = 1e-12,
+): ReconciledJoint {
   const scenarios = enumerateScenarios(factors);
   const n = scenarios.length;
 
-  // Base joint from the net (associations + reference root priors), normalized.
   // Typed arrays + precomputed state indices: IPF is pure array arithmetic.
   const p = new Float64Array(n);
   let total = 0;
   for (let i = 0; i < n; i++) {
-    p[i] = bayesNetProbability(net, scenarios[i], referencePriors);
+    p[i] = base(scenarios[i]);
     total += p[i];
   }
   if (total > 0) for (let i = 0; i < n; i++) p[i] /= total;

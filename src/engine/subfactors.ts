@@ -4,7 +4,7 @@ import { deriveCredences } from '@engine/derive';
 import { independenceJoint, shiftJoint } from '@engine/intervene';
 import type { MakeJoint } from '@engine/conditions';
 import type { Pins } from '@engine/scenarios';
-import type { SensitivityRow } from '@engine/sensitivity';
+import { sensitivityRow, type SensitivityRow } from '@engine/sensitivity';
 
 /**
  * Tornado rows for the subfactors: pin each sub-state (point mass), re-derive the
@@ -27,12 +27,9 @@ export function subfactorSensitivity(
   if (!dataset.subfactors?.length) return [];
   const rows: SensitivityRow[] = [];
   const base = makeJoint?.(credences) ?? independenceJoint(dataset, credences);
+  const evNow = analyze(dataset, credences, weights, evaluator, pins, base).ev;
   for (const sf of dataset.subfactors) {
-    let evLow = Infinity;
-    let evHigh = -Infinity;
-    let bestStateId = sf.states[0].id;
-    let worstStateId = sf.states[0].id;
-    for (const st of sf.states) {
+    const states = sf.states.map((st) => {
       const pinned: SubCredences = {
         ...subCredences,
         [sf.id]: Object.fromEntries(sf.states.map((s) => [s.id, s.id === st.id ? 1 : 0])),
@@ -42,26 +39,14 @@ export function subfactorSensitivity(
         sf.kind === 'objective'
           ? makeJoint?.(derived) ?? independenceJoint(dataset, derived)
           : shiftJoint(dataset, base, credences, derived);
-      const ev = analyze(dataset, derived, weights, evaluator, pins, joint).ev;
-      if (ev > evHigh) {
-        evHigh = ev;
-        bestStateId = st.id;
-      }
-      if (ev < evLow) {
-        evLow = ev;
-        worstStateId = st.id;
-      }
-    }
-    rows.push({
-      factorId: sf.id,
-      label: sf.label,
-      kind: sf.kind,
-      evLow,
-      evHigh,
-      bestStateId,
-      worstStateId,
-      swing: evHigh - evLow,
+      return {
+        stateId: st.id,
+        label: st.label,
+        p: subCredences[sf.id]?.[st.id] ?? 0,
+        ev: analyze(dataset, derived, weights, evaluator, pins, joint).ev,
+      };
     });
+    rows.push(sensitivityRow(sf.id, sf.label, sf.kind, states, evNow));
   }
-  return rows.sort((a, b) => b.swing - a.swing);
+  return rows.sort((a, b) => b.stake - a.stake);
 }

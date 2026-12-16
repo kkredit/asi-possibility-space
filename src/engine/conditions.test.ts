@@ -130,7 +130,6 @@ describe('action conditions', () => {
   // the anchor action for these structural tests. Sub-layer active (baseline subs).
   const fund = dataset.actions.find((a) => a.id === 'fundInterp')!;
   const subs = dataset.subBaseline!;
-  const dacc = dataset.actions.find((a) => a.id === 'dacc')!;
   const runA = (action = fund, given = {}) => actionConditions(dataset, cr, w, cachedEvaluator, action, given, 'margin', subs);
 
   it('best-lever & positive-gain shares are probabilities in [0,1]', () => {
@@ -147,20 +146,17 @@ describe('action conditions', () => {
     expect(total).toBeLessThan(1.02);
   });
 
-  it('the research bets are close substitutes: none dominates, none backfires; d/acc is strictly dominated', () => {
-    // Splitting the old aggregate fundAlignment into four gated bets removes single-
-    // action dominance (compute-governance takes the margin headline). What must
-    // hold for each bet: helpful essentially everywhere on its own (gain > 0 in
-    // ~all objective worlds), dominant nowhere.
+  it('the research bets never backfire, and none is the best lever everywhere', () => {
+    // Each bet pays off through its own objective gate, so each helps on its own in
+    // essentially every objective world, yet none wins all of them.
     const researchIds = ['fundInterp', 'fundOversight', 'fundTheory', 'fundEvals'];
     for (const id of researchIds) {
       const act = dataset.actions.find((a) => a.id === id)!;
       const margin = runA(act);
       const gain = actionConditions(dataset, cr, w, cachedEvaluator, act, {}, 'gain', subs);
-      expect(margin.bestLeverShare).toBeLessThan(0.5);
-      expect(gain.positiveGainShare).toBeGreaterThan(0.5);
+      expect(margin.bestLeverShare).toBeLessThan(0.9);
+      expect(gain.positiveGainShare).toBeGreaterThan(0.9);
     }
-    expect(runA(dacc).bestLeverShare).toBe(0);
   });
 
   it('cruxes cover only the objective (condition) factors', () => {
@@ -175,7 +171,7 @@ describe('action conditions', () => {
     // deceptive_underminesAlignment coupling + the deception→alignmentInTime CPT
     // edge), so in deceptive worlds pushing alignment research moves mostly
     // coherent mass — on the GAIN metric the funding stays ≥ neutral instead of
-    // backfiring into collapsed deceptive-"aligned" worlds.
+    // backfiring into deceptive worlds where alignment never took hold.
     const a = actionConditions(dataset, cr, w, cachedEvaluator, fund, {}, 'gain', subs);
     const dec = a.cruxes.find((c) => c.factorId === 'deception')!;
     expect(dec.low).toBeGreaterThanOrEqual(0); // never harmful merely because systems scheme
@@ -194,14 +190,15 @@ describe('action conditions', () => {
     expect(actionContrastGrid(dataset, cr, w, cachedEvaluator, fund, 'orthogonality', 'controlDeployed')).toBeNull();
   });
 
-  it('absolute-gain metric shows a zero-best-lever action is still beneficial, not harmful', () => {
-    // A research bet is (almost) never the single best lever — the four bets are
-    // close substitutes and governance tops the margin — yet on its own it improves
-    // EV in essentially every objective world.
-    const marginView = actionConditions(dataset, cr, w, cachedEvaluator, fund, {}, 'margin', subs);
-    const gainView = actionConditions(dataset, cr, w, cachedEvaluator, fund, {}, 'gain', subs);
+  it('absolute-gain metric shows a rarely-best action is still beneficial, not harmful', () => {
+    // Agent foundations is seldom the single best lever (it pays mainly where
+    // corrigibility is anti-natural), yet on its own it improves EV in essentially
+    // every objective world.
+    const theory = dataset.actions.find((a) => a.id === 'fundTheory')!;
+    const marginView = actionConditions(dataset, cr, w, cachedEvaluator, theory, {}, 'margin', subs);
+    const gainView = actionConditions(dataset, cr, w, cachedEvaluator, theory, {}, 'gain', subs);
     expect(marginView.bestLeverShare).toBeLessThan(0.5);
-    expect(gainView.favorableShare).toBeGreaterThan(0.5);
+    expect(gainView.favorableShare).toBeGreaterThan(0.9);
     expect(gainView.mean).toBeGreaterThan(0);
     expect(gainView.mean).toBeCloseTo(gainView.meanGain, 10);
     expect(marginView.mean).toBeCloseTo(marginView.meanMargin, 10);

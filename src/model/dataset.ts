@@ -20,7 +20,7 @@ import {
   type KnownLinearContributions,
   type StateOf,
 } from './ids';
-import { classifyCorner, type Corner } from './corners';
+import { classifyCorner, isTakeover, type Corner } from './corners';
 import { factorBackgrounds } from './factorBackground';
 import { alignmentDerivations, alignmentSubBaseline, alignmentSubfactors } from './alignment';
 import { scenarioThreads } from './scenarioThreads';
@@ -154,7 +154,7 @@ const factorDefs: { [F in KnownFactorId]: FactorDef<F> } = {
     kind: 'objective',
     question: 'If a misaligned ASI takes over, does it exterminate us, or keep us disempowered?',
     description:
-      'Conditional on an uncontained misaligned takeover (the doom corner, or a deceptive defection), whether the system exterminates humanity (we are made of useful atoms; leaving rivals alive is risky) or merely subjugates it (keeping humans costs the system almost nothing: pets, curiosities, trade norms, remnants of partial alignment). One of the sharpest documented cruxes between doom pictures: "everyone dies" versus "alive but permanently disempowered". Moot in worlds with no takeover.',
+      'Conditional on an uncontained misaligned takeover (the doom corner, or a controlled system that was deceptive and slipped its leash), whether the system exterminates humanity (we are made of useful atoms; leaving rivals alive is risky) or merely subjugates it (keeping humans costs the system almost nothing: pets, curiosities, trade norms, remnants of partial alignment). One of the sharpest documented cruxes between doom pictures: "everyone dies" versus "alive but permanently disempowered". Moot in worlds with no takeover.',
     states: {
       extinction: { label: 'Extinction', blurb: 'the takeover ends us: atoms, rivals, or indifference' },
       subjugation: { label: 'Subjugation', blurb: 'humanity persists, permanently disempowered' },
@@ -165,7 +165,7 @@ const factorDefs: { [F in KnownFactorId]: FactorDef<F> } = {
     kind: 'objective',
     question: 'Do capable systems systematically deceive oversight until decisively advantaged?',
     description:
-      'Whether the default of training capable systems is deceptive alignment, a "sharp left turn" in which the system behaves well under evaluation then defects once decisively capable, versus systems being faithful, so what you test is what you get. A structural fact about how learning scales. This decides whether deployed CONTROL can actually be trusted: if deception is the default, control evaluations are fooled and a "controlled-but-misaligned" world collapses toward catastrophe; alignment we think we verified may be false.',
+      'Whether the default of training capable systems is deceptive alignment, a "sharp left turn" in which the system behaves well under evaluation then defects once decisively capable, versus systems being faithful, so what you test is what you get. A structural fact about how learning scales. This decides whether deployed CONTROL can actually be trusted: if deception is the default, control evaluations are fooled and a "controlled-but-misaligned" world collapses toward catastrophe. It also makes genuine alignment much harder to achieve in time, since a solution has to survive adversarial verification against systems that scheme by default; an alignment that does get fielded is real, with a narrower margin.',
     states: {
       deceptive: { label: 'Deceptive', blurb: 'behaves under eval, defects when decisively capable' },
       faithful: { label: 'Faithful', blurb: 'no systematic deception; tests are trustworthy' },
@@ -195,7 +195,7 @@ const baselineCredences = {
   offenseDefense: { offense: 0.7, balanced: 0.2, defense: 0.1 },
   takeoff: { fast: 0.2, medium: 0.6, slow: 0.2 },
   powerConcentration: { concentrated: 0.8, diffuse: 0.2 },
-  alignmentInTime: { yes: 0.748, no: 0.252 },
+  alignmentInTime: { yes: 0.65, no: 0.35 },
   controlDeployed: { yes: 0.45, no: 0.55 },
   coordination: { regime: 0.7, none: 0.3 },
   deception: { deceptive: 0.6, faithful: 0.4 },
@@ -256,8 +256,9 @@ const linearContributions = {
     none: {},
   },
   // Deception's DIRECT (linear) pull is modestly bad on average; its real bite is
-  // corner-dependent (it guts a CONTROL world and falsifies a verified-ALIGNED one),
-  // captured in the cached cells by expandDeception below.
+  // corner-dependent (it guts a CONTROL world), captured in the cached cells by
+  // expandDeception below, and probabilistic (it makes a genuine alignment solve
+  // less likely), captured by the couplings and the Bayes net.
   deception: {
     deceptive: { survival: -0.1, agency: -0.06, suffering: -0.06, flourishing: -0.08 },
     faithful: {},
@@ -746,21 +747,25 @@ function expandCoordination(base: CachedCell): CachedCell[] {
 }
 
 // Deception's effect is the whole point of the factor and is CORNER-DEPENDENT. In a
-// CONTROL or a verified-ALIGNED world the defection DOMINATES: once the system defects,
-// every prior consideration (the leash, the "alignment," concentration, coordination)
-// is void — we're in an uncontained misaligned-ASI takeover, i.e. the DOOM outcome. So
-// the deceptive variant of those cells takes the value of its DOOM SIBLING (the same
+// CONTROL world the defection DOMINATES: the leash was watching a mask, so once the
+// system defects every prior consideration (the leash, concentration, coordination) is
+// void — we're in an uncontained misaligned-ASI takeover, i.e. the DOOM outcome. So the
+// deceptive variant of a control cell takes the value of its DOOM SIBLING (the same
 // scenario with alignment-in-time = no, control = no, at the same takeoff and
-// coordination), plus the same small shift a deceptive doom cell gets. It barely moves
-// an already-DOOMED world and is moot under a BENIGN attractor.
-const deceptionDelta: Record<'doom' | 'benign', ValueTuple> = {
+// coordination), plus the same small shift a deceptive doom cell gets.
+// alignment-in-time = yes means the fielded ASI is GENUINELY aligned, so deception does
+// not collapse an ALIGNED world; its bearing there is mostly on the odds of getting one
+// (couplings + Bayes net), plus a small value cost for a solution won against scheming
+// systems. It barely moves an already-DOOMED world and is moot under a BENIGN attractor.
+const deceptionDelta: Record<'doom' | 'aligned' | 'benign', ValueTuple> = {
   doom: [-0.03, 0.0, -0.03, -0.02],
+  aligned: [-0.06, -0.02, -0.04, -0.05],
   benign: [0.0, 0.0, 0.02, 0.0],
 };
 const deceptionClause: Record<Corner, string> = {
   doom: 'Deceptive alignment barely changes an already-lost world.',
   control: 'And because the system was deceptively aligned, the control regime was watching a mask; the leash slips exactly when it matters, and the contained system escapes.',
-  aligned: 'But the alignment was only ever verified against a system that behaves under evaluation; deceptive alignment means we never really had it, and it defects once decisively capable.',
+  aligned: 'Alignment was won against systems that scheme by default, so the solution passed adversarial verification but carries a narrower margin.',
   benign: 'Deception is moot: orthogonality fails, so the capable systems are benign rather than scheming.',
 };
 
@@ -785,7 +790,7 @@ function expandDeception(base: CachedCell, doomValue: (s: Scenario) => ValueTupl
     outcome: { narrative, value: { survival: s, agency: a, suffering: su, flourishing: f }, confidence: conf },
   });
   const deceptive =
-    corner === 'control' || corner === 'aligned'
+    corner === 'control'
       ? shiftTuple(doomValue(base.scenario), deceptionDelta.doom)
       : shiftTuple(tuple, deceptionDelta[corner]);
   return [
@@ -794,11 +799,11 @@ function expandDeception(base: CachedCell, doomValue: (s: Scenario) => ValueTupl
   ];
 }
 
-// Takeover severity applies wherever a misaligned takeover actually HAPPENS: the
-// DOOM corner always, and the deceptive-defection variants of ALIGNED/CONTROL
-// (valued as their doom sibling — same takeover, same question). It is
-// moot in benign worlds and in faithful aligned/control worlds (no takeover), where
-// both states share the cell unchanged. Subjugation lifts survival well above the
+// Takeover severity applies wherever a misaligned takeover actually HAPPENS
+// (isTakeover): the DOOM corner always, and the deceptive variants of CONTROL
+// (valued as their doom sibling — same takeover, same question). It is moot in
+// benign, aligned and faithful control worlds (no takeover), where both states share
+// the cell unchanged. Subjugation lifts survival well above the
 // extinction band (humanity persists, at the system's sufferance) while agency stays
 // floored — this is the "alive but bad" band many stated views put real mass on.
 const severityDelta: ValueTuple = [0.65, -0.02, 0.08, 0.08];
@@ -809,8 +814,7 @@ const severityClause: Record<StateOf<'takeoverSeverity'>, string> = {
 };
 
 function expandSeverity(base: CachedCell): CachedCell[] {
-  const corner = cornerOf(base.scenario);
-  const takeover = corner === 'doom' || (base.scenario.deception === 'deceptive' && corner !== 'benign');
+  const takeover = isTakeover(base.scenario);
   const { survival, agency, suffering, flourishing } = base.outcome.value;
   const tuple: ValueTuple = [survival, agency, suffering, flourishing];
   const conf = base.outcome.confidence ?? 0.4;
@@ -926,6 +930,23 @@ const couplings: KnownCoupling[] = [
     multiplier: 0.2,
   },
 
+  // --- Alignment tractability ↔ alignment solved in time ------------------------
+  // How hard the problem is sets the odds of landing it: an easy problem is far
+  // more likely to be solved in time, a near-impossible one far less. (The Bayes
+  // net carries the same edge in the alignment-in-time CPT.)
+  {
+    id: 'easyAlignment_landsInTime',
+    description: 'Alignment is easy ⇒ fielding aligned ASI in time is much more likely.',
+    when: [{ factor: 'tractability', state: 'easy' }, { factor: 'alignmentInTime', state: 'yes' }],
+    multiplier: 2.5,
+  },
+  {
+    id: 'nearImpossibleAlignment_missesInTime',
+    description: 'Alignment is near-impossible ⇒ fielding aligned ASI in time is very unlikely.',
+    when: [{ factor: 'tractability', state: 'nearImpossible' }, { factor: 'alignmentInTime', state: 'yes' }],
+    multiplier: 0.2,
+  },
+
   // --- Coordination regime ↔ getting alignment / control in time ----------------
   // A coordination regime buys calendar time and standardizes safety, so it raises
   // the odds that alignment and control are actually fielded in time. (This is
@@ -969,12 +990,12 @@ const couplings: KnownCoupling[] = [
   // --- Deceptive alignment ↔ alignment solved in time --------------------------
   // Deceptive alignment is a SUBCLASS of unsolved alignment: a system that fakes its
   // evaluations IS an alignment failure. So "genuinely solved & deployed in time" and
-  // "deception is the default" mostly exclude each other; without this overlap the two
-  // failure modes double-count (the deceptive share of "aligned" worlds collapses to
-  // ≈ doom on top of the stated odds of not solving alignment at all). Control is
-  // deliberately NOT suppressed the same way: control is designed for untrusted
-  // systems, so deception doesn't make DEPLOYING it less likely — it voids its
-  // effectiveness, which the value surface (expandDeception) already prices in.
+  // "deception is the default" mostly exclude each other: a genuine solve has to beat
+  // systems that scheme by default. This coupling is where deception bears on
+  // alignment; the value surface treats an aligned world as genuinely aligned either
+  // way. Control is deliberately NOT suppressed the same way: control is designed for
+  // untrusted systems, so deception doesn't make DEPLOYING it less likely — it voids
+  // its effectiveness, which the value surface (expandDeception) prices in.
   {
     id: 'deceptive_underminesAlignment',
     description:
@@ -1010,35 +1031,37 @@ const alignBaseYes: Record<`${TakeoffState}|${StateOf<'tractability'>}`, number>
 };
 const controlBaseYes: Record<TakeoffState, number> = { fast: 0.3, medium: 0.5, slow: 0.65 };
 
+// CPT modifiers act on ODDS, so they compose without saturating: a modifier of 2
+// doubles the odds of the target state whatever the base probability.
+const scaleOdds = (p: number, k: number): number => (k * p) / (1 - p + k * p);
+
 // Fold a coordination modifier into a binary "yes/no" CPT: a regime scales the odds
 // of "yes" up, no coordination scales them down. The parent key gains a trailing
 // `|regime` / `|none` segment.
-const clampP = (p: number): number => Math.max(0.02, Math.min(0.98, p));
 function withCoordination<K extends string>(
   baseYes: Record<K, number>,
 ): Record<`${K}|${CoordState}`, Record<'yes' | 'no', number>> {
   const out = {} as Record<`${K}|${CoordState}`, Record<'yes' | 'no', number>>;
   for (const base of Object.keys(baseYes) as K[]) {
     for (const coord of ['regime', 'none'] as const) {
-      const p = clampP(baseYes[base] * (coord === 'regime' ? 1.5 : 0.75));
+      const p = scaleOdds(baseYes[base], coord === 'regime' ? 2.2 : 0.65);
       out[`${base}|${coord}`] = { yes: p, no: 1 - p };
     }
   }
   return out;
 }
 
-// Fold the deception modifier into the alignment CPT: deceptive alignment is a
-// subclass of UNSOLVED alignment (a system that fakes its evaluations is an
-// alignment failure), so a deceptive default slashes the odds that alignment was
-// GENUINELY solved & deployed; a faithful default makes the verified "yes" a bit
-// more credible. The parent key gains a trailing `|deceptive` / `|faithful`.
+// Fold the deception modifier into the alignment CPT: where capable systems scheme
+// by default, a genuine solve has to beat the scheming, so the odds that alignment
+// was solved & deployed in time fall sharply; a faithful default makes it somewhat
+// easier. The parent key gains a trailing `|deceptive` / `|faithful`.
 function withDeception<K extends string>(
   cpt: Record<K, Record<'yes' | 'no', number>>,
 ): Record<`${K}|${StateOf<'deception'>}`, Record<'yes' | 'no', number>> {
   const out = {} as Record<`${K}|${StateOf<'deception'>}`, Record<'yes' | 'no', number>>;
   for (const key of Object.keys(cpt) as K[]) {
     for (const dec of ['deceptive', 'faithful'] as const) {
-      const p = clampP(cpt[key].yes * (dec === 'deceptive' ? 0.4 : 1.2));
+      const p = scaleOdds(cpt[key].yes, dec === 'deceptive' ? 0.3 : 1.35);
       out[`${key}|${dec}`] = { yes: p, no: 1 - p };
     }
   }
@@ -1056,7 +1079,7 @@ function concentrationCpt(
   const out = {} as Record<`${TakeoffState}|${CoordState}`, Record<StateOf<'powerConcentration'>, number>>;
   for (const t of Object.keys(base) as TakeoffState[]) {
     for (const coord of ['regime', 'none'] as const) {
-      const p = clampP(base[t] * (coord === 'regime' ? 1.15 : 0.92));
+      const p = scaleOdds(base[t], coord === 'regime' ? 1.4 : 0.85);
       out[`${t}|${coord}`] = { concentrated: p, diffuse: 1 - p };
     }
   }
@@ -1115,9 +1138,18 @@ const bayesNet: BayesNet = {
   nodes: (Object.keys(bayesNodes) as KnownFactorId[]).map((factor) => ({ factor, ...bayesNodes[factor] })),
 };
 
-// Actions nudge probability mass on influenceable factors (and, sparingly, the
-// contingent one). Objective factors are off-limits by construction. Deltas are
-// content-typed: a towardState that doesn't belong to its factor is a compile error.
+// Actions push influenceable factors toward a target state. Objective factors are
+// off-limits by construction. Deltas are content-typed: a towardState that doesn't
+// belong to its factor is a compile error.
+//
+// Every action carries the SAME push strength on its target (ACTION_PUSH: it closes
+// a quarter of the remaining gap), so the ranking compares what a like-sized push is
+// worth on each lever rather than how large an effect each action was assumed to
+// have. There is no cost term: read the ranking as leverage per unit of push.
+const ACTION_PUSH = 0.25;
+// Detached-mode stand-in for a research bet (sub-layer off): one research area is a
+// fraction of the whole alignment effort, so it moves the parent less.
+const RESEARCH_FALLBACK_PUSH = 0.1;
 type KnownActionDelta = {
   [F in KnownFactorId]: Omit<ActionDelta, 'factor' | 'towardState'> & { factor: F; towardState: StateOf<F> };
 }[KnownFactorId];
@@ -1135,62 +1167,53 @@ const actions: KnownAction[] = [
     label: 'Fund interpretability research',
     description:
       'Push mechanistic interpretability toward maturity: feature dictionaries, audits, internals-based deception detection. Pays off in worlds where cognition is legible.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: 0.05 }],
-    subDeltas: [{ subfactor: 'interpResearch', towardState: 'mature', magnitude: 0.25 }],
+    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    subDeltas: [{ subfactor: 'interpResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
     id: 'fundOversight',
     label: 'Fund scalable oversight',
     description:
       'Push debate, weak-to-strong and process supervision toward production use. Pays off in worlds where weaker judges can hold stronger systems.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: 0.05 }],
-    subDeltas: [{ subfactor: 'oversightResearch', towardState: 'mature', magnitude: 0.25 }],
+    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    subDeltas: [{ subfactor: 'oversightResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
     id: 'fundTheory',
     label: 'Fund agent foundations & guarantees',
     description:
       'Push formal alignment theory: corrigibility, ELK, provable safety. Matters most exactly in the worlds where empirical iteration fails.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: 0.04 }],
-    subDeltas: [{ subfactor: 'theoryResearch', towardState: 'mature', magnitude: 0.25 }],
+    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    subDeltas: [{ subfactor: 'theoryResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
     id: 'fundEvals',
     label: 'Fund evals & model organisms',
     description:
       'Push the science of catching misalignment: dangerous-capability evals, model organisms, deception detection. The tripwire everything else consumes; pays off most where deception is the default.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: 0.04 }],
-    subDeltas: [{ subfactor: 'evalsResearch', towardState: 'mature', magnitude: 0.25 }],
+    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    subDeltas: [{ subfactor: 'evalsResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
     id: 'standardizeControl',
     label: 'Standardize AI control',
-    description: 'Develop and mandate control/monitoring techniques across frontier deployments.',
-    deltas: [{ factor: 'controlDeployed', towardState: 'yes', magnitude: 0.2 }],
+    description:
+      'Develop and mandate control/monitoring techniques across frontier deployments. Defensive acceleration (d/acc) lands here too: offense/defense balance is an objective fact no action moves, so building defensive technology shows up as realized control.',
+    deltas: [{ factor: 'controlDeployed', towardState: 'yes', magnitude: ACTION_PUSH }],
   },
   {
     id: 'computeGovernance',
     label: 'Compute-governance / coordination regime',
     description:
-      'International coordination on frontier compute. Pushes toward a coordination regime, which buys time for alignment and control (via the couplings / Bayes net), and tilts toward a more concentrated, governable frontier.',
-    deltas: [
-      { factor: 'coordination', towardState: 'regime', magnitude: 0.2 },
-      { factor: 'powerConcentration', towardState: 'concentrated', magnitude: 0.08 },
-    ],
+      'International coordination on frontier compute. Pushes toward a coordination regime, which buys time for alignment and control and tilts toward a more concentrated, governable frontier (all three follow from the regime through the Bayes net).',
+    deltas: [{ factor: 'coordination', towardState: 'regime', magnitude: ACTION_PUSH }],
   },
   {
     id: 'openFrontier',
     label: 'Broaden frontier access (open-source / antitrust)',
     description:
       'Open weights, antitrust, and broad compute access push capability toward a diffuse, many-hands frontier, trading the governability of a concentrated frontier for distributed agency and resistance to lock-in. The opposite lever, concentrating the governable frontier, rides along with a coordination regime (see compute-governance).',
-    deltas: [{ factor: 'powerConcentration', towardState: 'diffuse', magnitude: 0.15 }],
-  },
-  {
-    id: 'dacc',
-    label: 'Defensive acceleration (d/acc)',
-    description:
-      'Since offense/defense balance is treated as objective, d/acc is modeled here as boosting realized control rather than moving the balance itself.',
-    deltas: [{ factor: 'controlDeployed', towardState: 'yes', magnitude: 0.1 }],
+    deltas: [{ factor: 'powerConcentration', towardState: 'diffuse', magnitude: ACTION_PUSH }],
   },
 ];
 

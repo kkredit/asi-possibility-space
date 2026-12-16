@@ -21,7 +21,7 @@ import type { Evaluator, Preset } from '@model/types';
 import { presets } from '@model/presets';
 import { dataset } from '@model/dataset';
 import type { KnownFactorId } from '@model/ids';
-import { analyze, deriveCredences, doomMass, getEvaluator, reconcileJoint } from '@engine/index';
+import { analyze, cachedEvaluator, deriveCredences, doomMass, getEvaluator, reconcileJoint } from '@engine/index';
 import { beliefMode, useBeliefs, type ProbabilityModel } from '@shell/store';
 import { InfoTip } from '@viz/InfoTip';
 import { fmtSigned } from '@viz/text';
@@ -278,7 +278,9 @@ export function Presets() {
     for (const p of presets) {
       const a = analyzePreset(p, probabilityModel, evaluator);
       ev[p.id] = a.ev;
-      doom[p.id] = doomMass(a.scenarios);
+      doom[p.id] = doomMass(
+        (evaluator.id === cachedEvaluator.id ? a : analyzePreset(p, probabilityModel, cachedEvaluator)).scenarios,
+      );
     }
     return { presetEv: ev, presetDoom: doom };
   }, [probabilityModel, evaluatorId]);

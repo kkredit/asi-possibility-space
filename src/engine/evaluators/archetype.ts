@@ -1,5 +1,5 @@
 import type { Dataset, Evaluator, Scenario, ValueVector } from '@model/types';
-import { classifyCorner, CORNER_FACTORS } from '@model/corners';
+import { classifyCorner, CORNER_FACTORS, isTakeover } from '@model/corners';
 import { isReasoned } from '@engine/evaluators/cached';
 import { linearEvaluator } from '@engine/evaluators/linear';
 import { VALUE_DIMENSION_IDS, zeroVector } from '@engine/value';
@@ -17,9 +17,10 @@ import { VALUE_DIMENSION_IDS, zeroVector } from '@engine/value';
  *                                          on the leash holding.
  *   DOOM     holds ∧ ¬aligned ∧ ¬control→ an uncontained misaligned ASI takes over.
  *
- * Deception is a fifth gate: it decides whether a leash (CONTROL) or a verified
- * alignment (ALIGNED) can be trusted at all, so each archetype is split by
- * deceptive/faithful — **eight régimes**. This evaluator classifies each scenario
+ * Deception is a fifth gate: it decides whether a leash (CONTROL) can be trusted at
+ * all, so each archetype is split by deceptive/faithful. Takeover severity is a sixth
+ * gate, splitting the takeover régimes (DOOM, and deceptive CONTROL) by extinction /
+ * subjugation — **eleven régimes** in all. This evaluator classifies each scenario
  * into its régime and predicts the **mean cached value of that régime** — a
  * piecewise-constant model, zero hand-tuning. Its residual against cached measures
  * how much of the surface is explained by these logical gates alone; compare it to
@@ -31,17 +32,16 @@ import { VALUE_DIMENSION_IDS, zeroVector } from '@engine/value';
  */
 
 /** The régime key: corner (shared classifier from @model/corners), split by
- *  deception when present (8 vs 4 régimes), and — in régimes where a misaligned
- *  takeover actually happens — by takeover severity (up to 12 régimes). This
- *  mirrors the value surface's own gating (expandDeception / expandSeverity). */
+ *  deception when present (8 vs 4 régimes), and — where a misaligned takeover
+ *  actually happens (isTakeover) — by takeover severity (11 régimes). This mirrors
+ *  the value surface's own gating (expandDeception / expandSeverity). */
 function regime(scenario: Scenario): string | undefined {
   const c = classifyCorner(scenario);
   if (!c) return undefined;
   const dec = scenario['deception'];
   let key = dec !== undefined ? `${c}|${dec}` : c;
-  const takeover = c === 'doom' || (dec === 'deceptive' && c !== 'benign');
   const sev = scenario['takeoverSeverity'];
-  if (takeover && sev !== undefined) key += `|${sev}`;
+  if (isTakeover(scenario) && sev !== undefined) key += `|${sev}`;
   return key;
 }
 
@@ -84,7 +84,7 @@ export const archetypeEvaluator: Evaluator = {
   id: 'archetype',
   label: 'Logical gates',
   description:
-    'Piecewise model: classify each scenario into a logical régime (benign / aligned / control / doom, split by deception, and takeover régimes split by severity) and predict that régime’s mean value. Zero hand-tuning — tests whether the surface is gated rather than additive.',
+    'Piecewise model: classify each scenario into a logical régime (benign / aligned / control / doom, split by deception, with the takeover régimes — doom, and deceptive control — split by severity: eleven in all) and predict that régime’s mean value. Zero hand-tuning — tests whether the surface is gated rather than additive.',
   evaluate(scenario: Scenario, dataset: Dataset) {
     if (!hasArchetypeFactors(dataset)) return linearEvaluator.evaluate(scenario, dataset);
     const key = regime(scenario);

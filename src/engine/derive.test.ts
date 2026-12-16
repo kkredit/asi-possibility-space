@@ -97,10 +97,11 @@ describe('sub-layer derivation', () => {
     expect(d.lo + d.hi).toBeCloseTo(1, 10);
   });
 
-  it('gatedOdds derivation: E[multiplier] scales the base odds', () => {
+  it('gatedOdds derivation: P(yes) is the expectation of the per-combo probability', () => {
     const d = deriveFactor(oddsDerivation, dataset, sub, {});
-    // E[mult] over uniform area×gate = (4+1+1+0.25)/4 = 1.5625 → odds 1.5625 → p ≈ 0.61.
-    expect(d.yes).toBeCloseTo(1.5625 / 2.5625, 10);
+    // Uniform area×gate → odds 4, 1, 1, 0.25 → p = (0.8 + 0.5 + 0.5 + 0.2) / 4 = 0.5.
+    // (Averaging the odds first would give 1.5625 → 0.61, overstating it.)
+    expect(d.yes).toBeCloseTo(0.5, 10);
     expect(d.yes + d.no).toBeCloseTo(1, 10);
   });
 
@@ -112,12 +113,24 @@ describe('sub-layer derivation', () => {
     expect(gateBad.yes).toBeCloseTo(0.5, 10); // odds 1 — no payoff without the gate
   });
 
+  it('gatedOdds: a CPT-derived modifier is read per sub-combo, keeping it tied to the gate', () => {
+    // sfA drives both the gate and (through the CPT) the modifier factor `hard`, so
+    // a good gate comes with an easier problem. Mature research, sfB known up.
+    const withMod: Derivation = { ...oddsDerivation, modifiers: [{ factor: 'hard', multipliers: { lo: 2, hi: 0.5 } }] };
+    const s = { ...sub, area: { mature: 1, nascent: 0 }, sfB: { up: 1, down: 0 } };
+    const p = (odds: number) => odds / (1 + odds);
+    const good = 0.9 * p(4 * 2) + 0.1 * p(4 * 0.5); // row good|up
+    const bad = 0.4 * p(1 * 2) + 0.6 * p(1 * 0.5); // row bad|up
+    const d = deriveFactor(withMod, dataset, s, { hard: { lo: 0.5, hi: 0.5 } });
+    expect(d.yes).toBeCloseTo(0.5 * good + 0.5 * bad, 10);
+  });
+
   it('deriveCredences overwrites only the derived parents', () => {
     const cred = { hard: { lo: 0.2, hi: 0.8 }, solved: { yes: 0.5, no: 0.5 }, other: { a: 1 } };
     const next = deriveCredences(dataset, cred, sub);
     expect(next.other).toEqual({ a: 1 });
     expect(next.hard.lo).toBeCloseTo(0.5, 10);
-    expect(next.solved.yes).toBeGreaterThan(0.5);
+    expect(next.solved.yes).toBeCloseTo(0.5, 10);
   });
 
   it('applyActionWithSubfactors shifts sub-credences, re-derives, and skips fallback deltas on derived parents', () => {
@@ -131,7 +144,7 @@ describe('sub-layer derivation', () => {
     const cred = { hard: { lo: 0.5, hi: 0.5 }, solved: { yes: 0.5, no: 0.5 } };
     const before = deriveCredences(dataset, cred, sub);
     const after = applyActionWithSubfactors(dataset, cred, sub, action);
-    expect(after.subCredences.area.mature).toBeCloseTo(0.8, 10);
+    expect(after.subCredences.area.mature).toBeCloseTo(0.5 + 0.3 * 0.5, 10);
     // More mature research (with a half-good gate) raises P(solved) — but through
     // the derivation, not the fallback delta.
     expect(after.credences.solved.yes).toBeGreaterThan(before.solved.yes);

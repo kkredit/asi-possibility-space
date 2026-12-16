@@ -1,5 +1,6 @@
 import type { Credences, Dataset, FactorId, Scenario, StateId } from '@model/types';
 import { couplingMultiplier, enumerateScenarios, scenarioKey, scenarioProbability } from '@engine/scenarios';
+import { rakeJoint } from '@engine/softevidence';
 
 /**
  * Interventions on a joint — the causal counterpart of pinning.
@@ -97,13 +98,27 @@ function fromDense(dataset: Dataset, p: Dense): Joint {
   return (s) => byKey.get(scenarioKey(s)) ?? 0;
 }
 
-/** The independence × couplings joint as an explicit, normalized P(scenario). */
+/**
+ * The independence × couplings joint as an explicit P(scenario): the independent
+ * product of the credences, tilted by the couplings, then raked so every factor's
+ * marginal is exactly its credence. The couplings set how factors co-occur; they
+ * never move a slider's own probability. Memoized per credences object (the
+ * tornado and the sweeps ask for the same joint many times per render).
+ */
+const independenceCache = new WeakMap<Dataset, WeakMap<Credences, Joint>>();
 export function independenceJoint(dataset: Dataset, credences: Credences): Joint {
-  const couplings = dataset.couplings ?? [];
-  return fromDense(
-    dataset,
-    toDense(dataset, (s) => scenarioProbability(s, credences) * couplingMultiplier(s, couplings)),
-  );
+  let perDataset = independenceCache.get(dataset);
+  if (!perDataset) independenceCache.set(dataset, (perDataset = new WeakMap()));
+  let joint = perDataset.get(credences);
+  if (!joint) {
+    const couplings = dataset.couplings ?? [];
+    const tilted = (s: Scenario) => scenarioProbability(s, credences) * couplingMultiplier(s, couplings);
+    const targets: Credences = {};
+    for (const f of dataset.factors) if (credences[f.id]) targets[f.id] = credences[f.id];
+    joint = couplings.length ? rakeJoint(dataset.factors, tilted, targets).probability : fromDense(dataset, toDense(dataset, tilted));
+    perDataset.set(credences, joint);
+  }
+  return joint;
 }
 
 function doDense(dataset: Dataset, p: Dense, factorId: FactorId, stateId: StateId): Dense {

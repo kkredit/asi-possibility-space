@@ -178,7 +178,7 @@ describe('evaluators', () => {
       controlDeployed: 'yes',
       takeoff: 'medium', // medium is the hand-reasoned anchor — value verbatim
       coordination: 'none', // none is the anchor — value verbatim (regime adds a delta)
-      deception: 'faithful', // faithful is the anchor — verbatim (deceptive guts control/aligned corners)
+      deception: 'faithful', // faithful is the anchor — verbatim (a deceptive control cell takes its doom sibling's value)
       takeoverSeverity: 'extinction', // moot here (faithful control ⇒ no takeover) — both states verbatim
     };
     const outcome = cachedEvaluator.evaluate(scenario, dataset)!;
@@ -214,8 +214,8 @@ describe('evaluators', () => {
 
 describe('actions', () => {
   it('applyAction keeps each factor distribution summing to 1', () => {
-    const multi = dataset.actions.find((a) => a.deltas.length > 1)!; // computeGovernance
-    const next = applyAction(dataset.baselineCredences, multi);
+    const governance = dataset.actions.find((a) => a.id === 'computeGovernance')!;
+    const next = applyAction(dataset.baselineCredences, governance);
     for (const fid of Object.keys(next)) {
       const sum = Object.values(next[fid]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 10);
@@ -223,11 +223,12 @@ describe('actions', () => {
   });
 
   it('a research action raises P(alignmentInTime=yes) via its detached-mode fallback delta', () => {
-    // Without subCredences, applyAction uses the fallback factor delta (+0.05).
+    // Without subCredences, applyAction uses the fallback factor delta: it closes
+    // that share of the gap to certainty.
     const fund = dataset.actions.find((a) => a.id === 'fundInterp')!;
     const before = dataset.baselineCredences.alignmentInTime.yes;
     const next = applyAction(dataset.baselineCredences, fund);
-    expect(next.alignmentInTime.yes).toBeCloseTo(before + 0.05, 10);
+    expect(next.alignmentInTime.yes).toBeCloseTo(before + fund.deltas[0].magnitude * (1 - before), 10);
   });
 
   it('with the sub-layer active, the same action moves the research area and re-derives', () => {
@@ -238,7 +239,8 @@ describe('actions', () => {
       dataset.subBaseline!,
       fund,
     );
-    expect(subCredences.interpResearch.mature).toBeCloseTo(dataset.subBaseline!.interpResearch.mature + 0.25, 10);
+    const mature = dataset.subBaseline!.interpResearch.mature;
+    expect(subCredences.interpResearch.mature).toBeCloseTo(mature + fund.subDeltas![0].magnitude * (1 - mature), 10);
     const before = deriveCredences(dataset, dataset.baselineCredences, dataset.subBaseline!);
     expect(credences.alignmentInTime.yes).toBeGreaterThan(before.alignmentInTime.yes);
   });
@@ -260,7 +262,7 @@ describe('actions', () => {
 });
 
 describe('sensitivity', () => {
-  it('returns one row per factor, sorted by swing desc', () => {
+  it('returns one row per factor, sorted by stake desc', () => {
     const rows = sensitivity(
       dataset,
       dataset.baselineCredences,
@@ -269,9 +271,24 @@ describe('sensitivity', () => {
     );
     expect(rows).toHaveLength(dataset.factors.length);
     for (let i = 1; i < rows.length; i++) {
-      expect(rows[i - 1].swing).toBeGreaterThanOrEqual(rows[i].swing);
+      expect(rows[i - 1].stake).toBeGreaterThanOrEqual(rows[i].stake);
     }
-    expect(rows.every((r) => r.swing >= 0)).toBe(true);
+    expect(rows.every((r) => r.swing >= 0 && r.stake >= 0 && r.stake <= r.swing + 1e-12)).toBe(true);
+  });
+
+  it('weighs a fact by how open it is: a near-settled one has little at stake', () => {
+    const settled = { ...dataset.baselineCredences, orthogonality: { holds: 0.99, fails: 0.01 } };
+    const open = { ...dataset.baselineCredences, orthogonality: { holds: 0.5, fails: 0.5 } };
+    const row = (c: typeof settled) =>
+      sensitivity(dataset, c, dataset.defaultWeights, cachedEvaluator).find((r) => r.factorId === 'orthogonality')!;
+    expect(row(settled).swing).toBeGreaterThan(0.2);
+    expect(row(settled).stake).toBeLessThan(0.02);
+    expect(row(open).stake).toBeGreaterThan(5 * row(settled).stake);
+  });
+
+  it('state probabilities in each row sum to 1', () => {
+    const rows = sensitivity(dataset, dataset.baselineCredences, dataset.defaultWeights, cachedEvaluator);
+    for (const r of rows) expect(r.states.reduce((a, st) => a + st.p, 0)).toBeCloseTo(1, 8);
   });
 });
 

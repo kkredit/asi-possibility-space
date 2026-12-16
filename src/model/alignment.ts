@@ -204,7 +204,8 @@ function buildTractabilityCpt(): Record<TractabilityCptKey, Record<StateOf<'trac
 // ============================================================================
 //  DERIVATION 2 — alignment-in-time from the research areas, gated.
 // ----------------------------------------------------------------------------
-// odds(solved in time) = baseOdds × ∏ E[multiplier(area maturity, gate state)].
+// P(solved in time) = E[ σ(baseOdds × ∏ multiplier(area maturity, gate state)) ],
+// the expectation over the joint of the sub-beliefs (engine/derive.ts).
 // The multipliers encode the design's backbone: a research bet pays off ONLY in
 // worlds where its objective gate is open. Mature research against a closed gate
 // is ≈ neutral (or mildly negative: false confidence); nascent research with an
@@ -245,9 +246,9 @@ export const alignmentDerivations: Derivation[] = [
     factor: 'alignmentInTime',
     yesState: 'yes',
     noState: 'no',
-    // Calibrated so the baseline sub-credences below derive P(yes) ≈ the
-    // long-standing 0.65 baseline slider value.
-    baseOdds: 1.82,
+    // Calibrated so the baseline sub-credences below derive P(yes) ≈ 0.65, the
+    // baseline slider value.
+    baseOdds: 3.45,
     terms: [
       { area: 'interpResearch', gate: 'interpLegibility', multipliers: interpMult },
       { area: 'oversightResearch', gate: 'oversightScaling', multipliers: oversightMult },
@@ -262,14 +263,14 @@ export const alignmentDerivations: Derivation[] = [
     modifiers: [
       {
         factor: 'tractability',
-        multipliers: { easy: 2.4, hard: 1.0, nearImpossible: 0.05 } satisfies Record<StateOf<'tractability'>, number>,
+        multipliers: { easy: 2.4, hard: 1.0, nearImpossible: 0.01 } satisfies Record<StateOf<'tractability'>, number>,
       },
     ],
   },
 ];
 
 // Baseline sub-credences, calibrated so the derived parents land near the
-// baseline sliders (tractability ≈ {.26,.539,.201}, align-yes ≈ .748).
+// baseline sliders (tractability ≈ {.26,.539,.201}, align-yes ≈ .65).
 export const alignmentSubBaseline = {
   interpLegibility: { legible: 0.75, partially: 0.173, opaque: 0.077 },
   valueSpec: { learnable: 0.46, brittle: 0.54 },

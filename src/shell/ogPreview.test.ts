@@ -30,8 +30,9 @@ describe('social preview logic (dormant until real hosting)', () => {
     const net = outcomeFor(doomerLink());
     const indep = outcomeFor({ ...doomerLink(), probabilityModel: 'independence' });
     expect(net.pDoom).not.toBeCloseTo(indep.pDoom, 3);
-    // A doom-leaning link (orthogonality holds ↑) reads above the ~30% baseline.
-    expect(net.pDoom).toBeGreaterThan(0.33);
+    // A doom-leaning link (orthogonality holds ↑) reads above the baseline link.
+    const baseline = outcomeFor({ ...doomerLink(), credences: { ...dataset.baselineCredences } });
+    expect(net.pDoom).toBeGreaterThan(baseline.pDoom);
   });
 
   it('outcome honors derived vs direct alignment mode', () => {

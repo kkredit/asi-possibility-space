@@ -5,12 +5,8 @@ import type {
   Scenario,
   ValueVector,
 } from '@model/types';
-import {
-  couplingMultiplier,
-  enumerateScenarios,
-  scenarioProbability,
-  type Pins,
-} from '@engine/scenarios';
+import { independenceJoint } from '@engine/intervene';
+import { enumerateScenarios, type Pins } from '@engine/scenarios';
 import { cachedEvaluator, isReasoned } from '@engine/evaluators';
 import { scalarize, VALUE_DIMENSION_IDS, zeroVector } from '@engine/value';
 
@@ -41,36 +37,16 @@ export function analyze(
   weights: ValueVector,
   evaluator: Evaluator,
   pins: Pins = {},
-  /** Opt-in probability model: a precomputed joint P(scenario) (e.g. the Bayes-net
-   *  or soft-evidence reconciled joint, which can't be factored into marginals).
-   *  When supplied it replaces independence×couplings, sharing the same contract:
-   *  probabilities sum to the pinned states' marginal mass (1 with no pins).
-   *  Defaults off, so every existing caller is unaffected. */
+  /** The joint P(scenario) to read, e.g. the Bayes-net joint. Sums to 1 over the
+   *  full space. Defaults to the independence × couplings joint of `credences`. */
   jointProbability?: (s: Scenario) => number,
 ): Analysis {
-  // Independent prior × coupling correction, then renormalized so the coupled
-  // distribution carries the same total mass as the independent one (couplings
-  // redistribute mass between scenarios; they never create or destroy it). With
-  // no pins that total is 1; with pins it is the pinned states' marginal mass. A
-  // supplied joint IS the distribution, so we read it directly — no renorm.
-  const couplings = dataset.couplings ?? [];
-  const enumerated = enumerateScenarios(dataset.factors, pins).map((scenario) => {
-    if (jointProbability) return { scenario, prior: 0, coupled: jointProbability(scenario) };
-    const prior = scenarioProbability(scenario, credences);
-    return { scenario, prior, coupled: prior * couplingMultiplier(scenario, couplings) };
-  });
-  const priorMass = enumerated.reduce((a, s) => a + s.prior, 0);
-  const coupledMass = enumerated.reduce((a, s) => a + s.coupled, 0);
-  // A precomputed joint is already correct, so the renorm is the identity. Otherwise
-  // rescale the coupled mass back to the independent prior mass.
-  const renorm = jointProbability ? 1 : coupledMass > 0 ? priorMass / coupledMass : 0;
-
-  const scenarios = enumerated.map(({ scenario, coupled }) => {
-    const probability = coupled * renorm;
+  const joint = jointProbability ?? independenceJoint(dataset, credences);
+  const scenarios = enumerateScenarios(dataset.factors, pins).map((scenario) => {
     const outcome = evaluator.evaluate(scenario, dataset) ?? { narrative: '', value: ZERO };
     return {
       scenario,
-      probability,
+      probability: joint(scenario),
       value: outcome.value,
       scalar: scalarize(outcome.value, weights),
       narrative: outcome.narrative,
@@ -98,7 +74,7 @@ export function analyze(
   return { scenarios, evVector, ev, totalProbability };
 }
 
-/** Probability mass on extinction-level outcomes (survival < −0.5) — the modeled p(doom). */
+/** Probability mass on extinction-level outcomes (survival < −0.5) — the modeled p(doom). The bands are defined on the hand-reasoned surface; pass scenarios evaluated with it. */
 export function doomMass(scenarios: EvaluatedScenario[]): number {
   return scenarios.reduce((m, s) => m + (s.value.survival < -0.5 ? s.probability : 0), 0);
 }

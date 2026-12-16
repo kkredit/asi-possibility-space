@@ -12,7 +12,11 @@ interface Props {
   control?: ReactNode;
 }
 
-/** Tornado chart: swing per factor, colored by kind (the "where to act" read-out). */
+/**
+ * Tornado chart, colored by kind (the "where to act" read-out). Each row shows the
+ * full EV range as a faint band, a dot per state sized by how likely that state is
+ * now, and the row's stake (the ranking key) as the number.
+ */
 export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
   const width = 880;
   const rowH = 40;
@@ -38,10 +42,13 @@ export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
         {control}
       </Stack>
       <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1 }}>
-        how far {measureLabel} swings as each factor moves across its states, colored by what you can do about it
+        where each state of a factor would put {measureLabel}: dots are states, sized by how likely you think each is; the line is where you are now. Ranked by what is at stake: for a fact, the shift you should expect from learning the answer; for a lever, the gain still on the table.
       </Typography>
       <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sensitivity tornado">
         <line x1={xOf(0)} x2={xOf(0)} y1={chartTop} y2={rows.length * rowH + chartTop} stroke={c.faint} strokeDasharray="2 4" />
+        {rows.length > 0 && (
+          <line x1={xOf(rows[0].evNow)} x2={xOf(rows[0].evNow)} y1={chartTop} y2={rows.length * rowH + chartTop} stroke={c.bone} strokeOpacity={0.55} />
+        )}
         {rows.map((r, i) => {
           const y = i * rowH + chartTop;
           const x1 = xOf(Math.min(r.evLow, r.evHigh));
@@ -57,11 +64,16 @@ export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
                   </tspan>
                 ))}
               </text>
-              <rect x={x1} y={y + 8} width={barW} height={rowH - 18} rx={3} fill={kindColor[r.kind]} opacity={0.92}>
-                <title>{`${r.label}: EV ${r.evLow.toFixed(2)} … ${r.evHigh.toFixed(2)} (swing ${r.swing.toFixed(2)})`}</title>
+              <rect x={x1} y={y + 8} width={barW} height={rowH - 18} rx={3} fill={kindColor[r.kind]} opacity={0.28}>
+                <title>{`${r.label}: EV ${r.evLow.toFixed(2)} … ${r.evHigh.toFixed(2)} (range ${r.swing.toFixed(2)}, at stake ${r.stake.toFixed(2)})`}</title>
               </rect>
-              <text x={x2 + 8} y={y + rowH / 2} fill={c.mute} fontSize={12} fontFamily={fonts.mono} dominantBaseline="middle">
-                {r.swing.toFixed(2)}
+              {r.states.map((st) => (
+                <circle key={st.stateId} cx={xOf(st.ev)} cy={y + rowH / 2 - 1} r={2.5 + 7 * Math.sqrt(st.p)} fill={kindColor[r.kind]} stroke={c.ink} strokeWidth={1}>
+                  <title>{`${r.label} = ${st.label}: EV ${st.ev.toFixed(2)} · ${Math.round(st.p * 100)}% likely`}</title>
+                </circle>
+              ))}
+              <text x={x2 + 14} y={y + rowH / 2} fill={c.mute} fontSize={12} fontFamily={fonts.mono} dominantBaseline="middle">
+                {r.stake.toFixed(2)}
               </text>
             </g>
           );

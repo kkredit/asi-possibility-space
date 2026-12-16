@@ -58,33 +58,75 @@ export function deriveFactor(
     return out;
   }
 
-  // gatedOdds: odds(yes) = baseOdds × ∏ E[multiplier(areaState, gateState)].
-  let odds = derivation.baseOdds;
+  // gatedOdds: P(yes) = E[ σ(baseOdds × ∏ multipliers) ], the expectation taken over
+  // the JOINT of every belief the multipliers read. Averaging the multipliers first
+  // and converting once would overstate P(yes): odds → probability is concave, so a
+  // 20% chance of a near-zero multiplier costs far more than its share of the mean.
+  //
+  // The beliefs: each term's area and gate, plus each modifier factor. A modifier
+  // factor that is itself CPT-derived (tractability) is read from its CPT row for
+  // the current sub-combo, so it stays correlated with the gates that share its
+  // parents; any other factor is read from the credences, independently.
+  const cptFor = new Map(
+    (dataset.derivations ?? []).flatMap((d) => (d.kind === 'cpt' ? [[d.factor, d] as const] : [])),
+  );
+  const derivedMods = (derivation.modifiers ?? []).filter((m) => cptFor.has(m.factor));
+  const plainMods = (derivation.modifiers ?? []).filter((m) => !cptFor.has(m.factor));
+
+  /** Independent variables to enumerate: `sub:<id>` or `factor:<id>` → distribution. */
+  const vars = new Map<string, Record<StateId, number>>();
+  const addSub = (id: string) => vars.set(`sub:${id}`, subCredences[id] ?? {});
+  const addFactor = (id: string) => vars.set(`factor:${id}`, credences[id] ?? {});
   for (const term of derivation.terms) {
-    const areaDist = subCredences[term.area] ?? {};
-    const gateDist = term.gateIsFactor ? credences[term.gate] ?? {} : subCredences[term.gate] ?? {};
-    let expected = 0;
-    let mass = 0;
-    for (const a of Object.keys(areaDist)) {
-      for (const g of Object.keys(gateDist)) {
-        const w = areaDist[a] * gateDist[g];
-        expected += w * (term.multipliers[`${a}|${g}`] ?? 1);
+    addSub(term.area);
+    if (term.gateIsFactor) addFactor(term.gate);
+    else addSub(term.gate);
+  }
+  for (const m of plainMods) addFactor(m.factor);
+  for (const m of derivedMods) for (const parent of cptFor.get(m.factor)!.parents) addSub(parent);
+
+  const names = [...vars.keys()];
+  const assigned: Record<string, StateId> = {};
+  let yesMass = 0;
+  let mass = 0;
+
+  const leaf = (weight: number) => {
+    let odds = derivation.baseOdds;
+    for (const term of derivation.terms) {
+      const gate = assigned[`${term.gateIsFactor ? 'factor' : 'sub'}:${term.gate}`];
+      odds *= term.multipliers[`${assigned[`sub:${term.area}`]}|${gate}`] ?? 1;
+    }
+    for (const m of plainMods) odds *= m.multipliers[assigned[`factor:${m.factor}`]] ?? 1;
+    // Expectation over each derived modifier's states given this sub-combo. Modifiers
+    // multiply the odds, so with several the expectation runs over their product.
+    const expand = (i: number, o: number, w: number) => {
+      if (i === derivedMods.length) {
+        yesMass += w * (o / (1 + o));
         mass += w;
+        return;
       }
-    }
-    if (mass > 0) odds *= expected / mass;
-  }
-  for (const mod of derivation.modifiers ?? []) {
-    const dist = credences[mod.factor] ?? {};
-    let expected = 0;
-    let mass = 0;
+      const mod = derivedMods[i];
+      const cpt = cptFor.get(mod.factor)!;
+      const row = cpt.cpt[cpt.parents.map((p) => assigned[`sub:${p}`]).join('|')] ?? {};
+      for (const st of Object.keys(row)) {
+        if (row[st] > 0) expand(i + 1, o * (mod.multipliers[st] ?? 1), w * row[st]);
+      }
+    };
+    expand(0, odds, weight);
+  };
+
+  const walk = (i: number, weight: number) => {
+    if (i === names.length) return leaf(weight);
+    const dist = vars.get(names[i])!;
     for (const st of Object.keys(dist)) {
-      expected += dist[st] * (mod.multipliers[st] ?? 1);
-      mass += dist[st];
+      if (dist[st] <= 0) continue;
+      assigned[names[i]] = st;
+      walk(i + 1, weight * dist[st]);
     }
-    if (mass > 0) odds *= expected / mass;
-  }
-  const yes = odds / (1 + odds);
+  };
+  walk(0, 1);
+
+  const yes = mass > 0 ? yesMass / mass : derivation.baseOdds / (1 + derivation.baseOdds);
   return { [derivation.yesState]: yes, [derivation.noState]: 1 - yes };
 }
 

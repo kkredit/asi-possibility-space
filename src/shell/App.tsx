@@ -191,14 +191,23 @@ export function App() {
   // dragging a belief slider re-runs the headline analysis plus ONE tab's work —
   // not the ranking + scatter + ladder for tabs that aren't visible.
   const bins = useMemo(() => (tab === 0 ? distribution(analysis.scenarios) : null), [analysis, tab]);
+  // The band masses below are thresholds defined on the hand-reasoned surface, so
+  // they always read from a cached-evaluator analysis, whatever model is selected.
+  const bandAnalysis = useMemo(
+    () =>
+      evaluator.id === cachedEvaluator.id
+        ? analysis
+        : analyze(dataset, credences, weights, cachedEvaluator, pins, jointProbability),
+    [analysis, evaluator, credences, weights, pins, jointProbability],
+  );
   // Modeled p(doom): probability mass on extinction-level outcomes (survival < −0.5).
   // A different summary than EV — the extinction tail, not a cross-dimension average.
-  const pDoom = useMemo(() => doomMass(analysis.scenarios), [analysis]);
+  const pDoom = useMemo(() => doomMass(bandAnalysis.scenarios), [bandAnalysis]);
   // Alive-but-disempowered mass: the "p(pets)" band — survives, but the future is
   // no longer ours (subjugated takeover, hard lock-in).
-  const pDisempowered = useMemo(() => disempowermentMass(analysis.scenarios), [analysis]);
+  const pDisempowered = useMemo(() => disempowermentMass(bandAnalysis.scenarios), [bandAnalysis]);
   // Flourishing mass: the good tail — mirror of p(doom).
-  const pFlourishing = useMemo(() => flourishingMass(analysis.scenarios), [analysis]);
+  const pFlourishing = useMemo(() => flourishingMass(bandAnalysis.scenarios), [bandAnalysis]);
   // Standalone (linear) value pull of each factor-state, for the distribution
   // tooltip's valence glyphs. Recomputed when weights change.
   const stateValence = useMemo(() => {
@@ -241,8 +250,8 @@ export function App() {
     if (tab !== 4) return null;
     const NOTES: Record<string, string> = {
       cached: 'The hand-reasoned surface itself: the reference every model is measured against.',
-      fittedPairwise: 'Every two-way interaction, fit by least squares. Captures pairwise structure but still misses the higher-order régime gating, so it now trails the archetype despite far more parameters.',
-      archetype: 'Twelve logical régimes: the four archetypes split by deception, with takeover régimes further split by severity (extermination vs subjugation), predicting each régime’s mean value. Zero hand-tuning, yet it’s the single best fit. It beats even the 261-parameter pairwise model, because the surface’s steepest structure is gated (deceptive defection collapses a world to ≈ doom; severity decides whether the takeover ends us) in ways only a gate can represent.',
+      fittedPairwise: 'Every two-way interaction, fit by least squares. Captures pairwise structure but still misses the higher-order régime gating, and is now the closest fit of any selectable model, at the cost of far more parameters.',
+      archetype: 'Eleven logical régimes: the four archetypes split by deception, with takeover régimes further split by severity (extermination vs subjugation), predicting each régime’s mean value. Zero hand-tuning and just 44 numbers, it lands close behind the 261-parameter pairwise model because the surface’s steepest structure is gated (a deceptive control world takes its doom sibling’s value; severity decides whether the takeover ends us), which only a gate represents compactly.',
       fitted: 'Best possible interaction-free fit. Its residual is the irreducible non-linearity that no sum-of-factors can capture.',
     };
     return evaluators
@@ -370,9 +379,9 @@ export function App() {
                       <>
                         Each model is fit to (or hand-set against) the same hand-reasoned cells. The drop
                         from <em>linear</em> to <em>fitted linear</em> is coefficients the hand-set model got
-                        wrong; <em>fitted + pairwise</em> adds two-way interaction, yet <em>logical gates</em>
-                        beats it at a fraction of the parameters, because the surface is gated (régimes), not
-                        additive. See docs/MODEL.md.
+                        wrong; <em>fitted + pairwise</em> adds two-way interaction and fits best, while
+                        <em>logical gates</em> comes close at a fraction of the parameters, because the surface
+                        is largely gated (régimes), not additive. See docs/MODEL.md.
                       </>
                     }
                   />

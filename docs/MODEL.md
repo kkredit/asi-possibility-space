@@ -48,10 +48,10 @@ divergence from the hand-reasoned surface is the research signal.
   can represent any two-way interaction.
 
 **Gating family** — `V(s) = f(logical classification of s)`:
-- **`archetype` ("Logical gates")** — classify `s` into one of eight régimes by
-  hard logical gates (the four archetypes × deceptive/faithful), predict that
-  régime's mean value. Eight buckets, thirty-two data-derived numbers, zero
-  hand-tuning.
+- **`archetype` ("Logical gates")** — classify `s` into one of eleven régimes by
+  hard logical gates (the four archetypes × deceptive/faithful, with takeover régimes
+  further split by severity), predict that régime's mean value. Eleven buckets,
+  forty-four data-derived numbers, zero hand-tuning.
 
 **Reference:**
 - **`cached`** — the hand-reasoned surface itself, authored one scenario at a time.
@@ -67,10 +67,10 @@ from cached over all 3,456 scenarios, in value-vector space (each dimension is i
 
 | Model | Free params | RMS to cached | What its residual *is* |
 |---|---:|---:|---|
-| `linear` (hand-set)¹ | 24 | **0.636** | bad coefficients **+** non-linearity (conflated) |
-| `fitted` (additive) | 24 | **0.361** | **irreducible non-linearity** — what no sum-of-factors can express |
-| `fitted + pairwise` | 261 | **0.182** | two-way interaction captured, but misses the higher-order régime gating |
-| `archetype` (12 régimes) | 48 | **0.165** | **the best fit** — only within-régime modulation left |
+| `linear` (hand-set)¹ | 24 | **0.569** | bad coefficients **+** non-linearity (conflated) |
+| `fitted` (additive) | 24 | **0.340** | **irreducible non-linearity** — what no sum-of-factors can express |
+| `fitted + pairwise` | 261 | **0.151** | **the best fit** — two-way interaction captured, leaving the higher-order régime gating |
+| `archetype` (11 régimes) | 44 | **0.172** | close behind at a fraction of the parameters — only within-régime modulation left |
 | `cached` | — | 0 | (the reference) |
 
 ¹ `linear` is the analytical baseline only; it's not selectable in the UI ladder (it
@@ -80,30 +80,28 @@ was too crude to be worth picking) — the picker shows `fitted`, `archetype`, a
 Three things fall out of this ladder:
 
 1. **About 40% of the hand-set model's error was just bad coefficients.**
-   `linear → fitted` drops the RMS from 0.636 to 0.361 with no change in form. So
+   `linear → fitted` drops the RMS from 0.569 to 0.340 with no change in form. So
    when you look at the cached-vs-linear scatter, much of the spread is *not*
    evidence of non-linearity — it's the hand-picked numbers being suboptimal. The
    fitted model is the honest foil.
 
 2. **The space is substantially non-linear, and much of that is pairwise.** The
-   best possible additive model still sits 0.361 from cached; adding two-way terms
-   roughly halves that (to 0.182). Survival, agency and the rest really do depend
+   best possible additive model still sits 0.340 from cached; adding two-way terms
+   roughly halves that (to 0.151). Survival, agency and the rest really do depend
    on *combinations* of factors, not a sum of independent pulls.
 
-3. **The space is fundamentally *gated*, not additive — and the gating wins outright.**
-   The `archetype` model (0.165, just 48 data-derived numbers) is **the single best
-   fit** — it beats not only the best additive model (0.361) but even the
-   261-parameter pairwise model (0.182), at a fraction of the parameters. It works by
-   classifying each scenario into one of **twelve logical régimes** — the four
+3. **The space is substantially *gated*, and gating is nearly as good as pairwise at a fraction of the cost.**
+   The `archetype` model (0.172, just 44 data-derived numbers) beats the best
+   additive model (0.340) and trails only the 261-parameter pairwise model (0.151). It works by
+   classifying each scenario into one of **eleven logical régimes** — the four
    archetypes (benign / aligned / control / doom) split by whether **deception**
    holds, with the takeover régimes further split by **takeover severity**
    (extermination vs subjugation) — and predicting that régime's mean. *Which régime you're in* dominates *how
    much each factor adds*. The sharpest structure is a **régime collapse**: a deceptive
-   defection turns an ALIGNED or CONTROL world into ≈ the DOOM outcome (the "alignment"
-   was never real; the leash was on a masked system). That is a higher-order (3-way+)
-   gate an additive-plus-pairwise model can only smear across coefficients, but an
-   8-régime classifier nails — which is why the archetype now edges out the pairwise
-   fit. (A smaller, deliberate two-way term also lives here: **power concentration ×
+   CONTROL world takes the DOOM sibling's value (the leash was on a masked system). That
+   is a higher-order (3-way+) gate an additive-plus-pairwise model can only smear across
+   coefficients, but an 11-régime classifier captures compactly — though the pairwise
+   fit, with far more parameters, still fits slightly better. (A smaller, deliberate two-way term also lives here: **power concentration ×
    coordination** — a governance regime makes concentrated power accountable, so its
    agency effect flips sign on the power state.)
 
@@ -124,20 +122,20 @@ DOOM     holds ∧ ¬aligned ∧ ¬control                → uncontained misali
 
 This mirrors the structure the hand-reasoning already used (the
 `DOOM`/`CONTROL`/`ALIGNED`/`BENIGN` sub-arguments documented in `dataset.ts`). The
-fact that *recovering it statistically* beats even the 217-parameter pairwise fit is
+fact that *recovering it statistically* comes within reach of the 261-parameter pairwise fit is
 the model confirming the narrative's own logic.
 
 ### What this means for the tool
 
 - The `fitted` evaluator is the right **null model**: divergence from *it* (not from
   hand-`linear`) is real non-linearity worth investigating.
-- The `archetype` residual (0.165) localises *within-régime* variation — once you
+- The `archetype` residual (0.172) localises *within-régime* variation — once you
   know the gate (including deception and takeover severity), what's left is the secondary modulation
   (offense/defense balance, power concentration, takeoff, coordination) the means
   average over. Those are the cells most worth re-reasoning carefully.
 - The next evaluator worth building is a **gated-additive hybrid**: classify by the
-  eight régimes, then fit a small additive model *within* each. Since the archetype
-  already beats pairwise, this would chip at the within-régime residual — accurate
+  eleven régimes, then fit a small additive model *within* each. Since the archetype
+  already nearly matches pairwise, this would chip at the within-régime residual — accurate
   *and* interpretable.
 
 ---
