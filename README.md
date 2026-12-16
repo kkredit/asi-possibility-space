@@ -23,23 +23,26 @@ pnpm build      # static bundle in dist/ (GitHub Pages ready)
 - **Beliefs panel** — sliders for each factor's states, grouped by the three factor *kinds*
   (objective / contingent / influenceable, a spectrum of how much leverage we have). For
   non-objective factors the slider is a forecast of the state *at ASI onset*; for objective ones it's
-  your confidence a timeless property holds. Pin any factor to collapse it. Adjust the value-dimension
-  weights. Switch the active evaluator. Two factors carry an **alignment deep dive**: expandable
-  subfactor sliders (interpretability legibility, value specification, corrigibility, oversight
-  scalability + four research-area forecasts) that *derive* tractability and alignment-in-time —
-  each with its own "read more" page.
+  your confidence a timeless property holds. Some factors are **computed from their causes** by a
+  causal model (tractability, alignment in time, control, power concentration); drag one to set its
+  base rate yourself, and it still responds to its causes. "How these factors connect" draws the
+  graph. Pin any factor to collapse it. Adjust the value-dimension weights. Two factors carry an
+  **alignment deep dive**: expandable subfactor sliders (interpretability legibility, value
+  specification, corrigibility, oversight scalability + four research-area forecasts) that feed
+  tractability and alignment-in-time as causes, each with its own "read more" page.
 - **Landscape** — the outcome distribution (probability mass over the value axis) and a
   parallel-coordinates view of the whole N-dimensional scenario space.
-- **Where to act** — actions ranked by EV gain (the max-EV action), and a sensitivity tornado
-  colored by factor kind: green = where to act, gold = where forecasting has the most value of
-  information, grey = where situational awareness matters.
-- **Conditions** — *"under what conditions is choice X favorable?"* Pick any factor as a hypothetical
-  lever (e.g. open-source → diffuse vs concentrated); get the net verdict, the share of likely
-  futures that favor it, a crux tornado of which other factor flips the verdict, a two-way map, and a
+- **Actions** — actions ranked by EV gain (the max-EV action), each scored as an intervention on
+  the causal model, and for any action the conditions under which it is the best lever.
+- **Factors** — a sensitivity tornado colored by factor kind: green = where to act, gold = where
+  forecasting has the most value of information, grey = where situational awareness matters. Below
+  it, *"under what conditions is choice X favorable?"*: pick any factor as a hypothetical lever
+  (e.g. open-source → diffuse vs concentrated); get the net verdict, the share of likely futures that
+  favor it, a crux tornado of which other factor flips the verdict, a two-way map, and a
   belief-threshold sweep (*"favorable as long as your credence in X exceeds Y%"*).
 - **Scenarios** — sortable table of every scenario with its probability, value, and (where authored)
   hand-reasoned narrative.
-- **Evaluators** — the *model ladder*: each value model's RMS divergence from the hand-reasoned
+- **Evaluators** (dev only: `ASI_DEV=true pnpm dev`, which also shows the evaluator picker) — the *model ladder*: each value model's RMS divergence from the hand-reasoned
   surface, plus a scatter against any model you pick. The residuals decompose the surface — and show
   it's **gated, not additive** (see [`docs/MODEL.md`](docs/MODEL.md)).
 
@@ -51,14 +54,14 @@ Three cleanly separated modules with one-directional dependencies
 ```
 src/
 ├── model/    # the data store — pure content (factors, odds, outcomes, actions). No logic.
-├── engine/   # pure math — enumeration, probability, evaluators, EV, actions, sensitivity. Tested.
+├── engine/   # pure math — enumeration, the causal model, evaluators, EV, actions, sensitivity. Tested.
 ├── viz/      # the N-dim visualization library — presentational SVG/MUI components, props in.
 └── shell/    # the UI wrapper — MUI theme, layout, controls, Zustand state, engine↔viz wiring.
 ```
 
 The evaluator is a **pluggable interface** ([`src/engine/evaluators/`](src/engine/evaluators)). Four
 selectable models across two families: two least-squares *fitted* models (additive and
-additive-plus-pairwise), a *logical-gate* model, and the sparse *cached / hand-reasoned* surface
+additive-plus-pairwise), a *logical-gate* model, and the *cached / hand-reasoned* surface
 they're measured against. Comparing them is the point — their divergence is the research signal for
 how the factors actually relate. (A crude hand-set *linear* model is kept only as the internal
 fallback for un-authored cells; it's not offered in the picker.) See [`docs/MODEL.md`](docs/MODEL.md)
@@ -71,8 +74,9 @@ dependency-free SVG. Builds to a static bundle.
 
 ## Deployment
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and deploys to GitHub Pages on
-push to `main`/`master`. In the repo settings, set **Pages → Source → GitHub Actions**. The Vite
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and deploys to GitHub Pages when
+run by hand (`workflow_dispatch`); its push trigger is commented out until the repo is public. In the
+repo settings, set **Pages → Source → GitHub Actions**. The Vite
 `base` is relative (`./`), so it works under any `https://<user>.github.io/<repo>/` path without
 configuration.
 

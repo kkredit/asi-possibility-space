@@ -19,15 +19,15 @@ the hand-reasoned outcomes. It is the conceptual companion to
 A "future" is a scenario `s` — one state assigned to every factor. Everything the
 tool surfaces is built from two independent functions over scenarios:
 
-| | Question | Maps | Default | Alternative |
-|---|---|---|---|---|
-| **Probability model** | How likely is this world? | `s → P(s)` | **Bayes net** (§5) | independence × couplings (§4) |
-| **Value model** | How good is this world? | `s → V(s)` (a value vector) | the **evaluators** (§2–3) | richer evaluators |
+| | Question | Maps | Built from |
+|---|---|---|---|
+| **Probability model** | How likely is this world? | `s → P(s)` | the **causal model** (§4–5) |
+| **Value model** | How good is this world? | `s → V(s)` (a value vector) | the **evaluators** (§2–3) |
 
 The headline `EV = Σ_s P(s)·scalarize(V(s), weights)` multiplies them. They are
 genuinely separate concerns and improve on separate axes — conflating them is the
-most common way to muddle the analysis. **Bayes nets belong to the probability
-model; evaluators belong to the value model.** They are not alternatives to each
+most common way to muddle the analysis. **The causal model is the probability
+model; the evaluators are the value model.** They are not alternatives to each
 other.
 
 ---
@@ -140,97 +140,109 @@ the model confirming the narrative's own logic.
 
 ---
 
-## 4. The readable opt-out: independence × couplings
+## 4. The probability model: one causal model
 
-The base model assumes factors are independent: `P(s) = ∏_f credence[f, s_f]`.
-That's wrong in known ways (a fast takeoff makes diffuse power and alignment-in-time
-much less likely), so we apply **couplings**: a log-linear correction where every
-scenario matching a coupling's `when` conditions has its prior multiplied, after
-which the whole distribution is renormalised so total mass is preserved (couplings
-only *redistribute* probability). See [`scenarios.ts`](../src/engine/scenarios.ts)
-and [`analyze.ts`](../src/engine/analyze.ts).
+Every factor is either a **root**, read from its slider, or a **child**, computed by
+one rule from its causes. The rules live in `dataset.causal`
+([`src/model/causal.ts`](../src/model/causal.ts)); the engine is
+[`causal.ts`](../src/engine/causal.ts). The alignment deep dive's eight sub-beliefs
+(§6) are causes too, and are summed out exactly. Writing `u` for a combination of
+sub-belief states:
 
-Couplings are a pragmatic, sparse, **pairwise** dependency model. They are easy to
-author and audit, but they are not a coherent joint distribution: stacked
-multipliers on overlapping conditions have no principled interpretation, and there
-is no notion of conditional independence structure.
+```
+P(s) = ∏_{roots r} credence[r, s_r] · Σ_u P(u) · ∏_{children k} P(s_k | causes of k in s, u)
+```
+
+The implemented graph:
+
+```
+  roots (your sliders):  takeoff   coordination   deception   orthogonality  offenseDefense  takeoverSeverity
+  sub-beliefs:           4 objective (the problem)   4 research areas (the effort)
+
+  objective sub-beliefs ──difficulty CPT──► tractability ──────────┐
+  research areas × their gates ───────────────────────────────────┼──► alignmentInTime
+  takeoff, coordination, deception ───────────────────────────────┘
+  takeoff, coordination ──► controlDeployed
+  takeoff, coordination ──► powerConcentration
+```
+
+- **Alignment in time** is a race against the calendar (a fast takeoff cuts the
+  odds, a slow one raises them), gated by difficulty (tractability) and by which
+  research bets mature against which open gates (§6). A coordination regime buys
+  time. A deceptive default has to be beaten, so it cuts the odds of a *genuine*
+  solve; `alignmentInTime = yes` means the fielded ASI is genuinely aligned.
+- **Control deployed** takes calendar time to stand up (takeoff) and a regime
+  mandates and accelerates it. It is deliberately not caused by deception: control
+  is designed for untrusted systems, so deception does not make *deploying* it less
+  likely. It voids its *effectiveness*, which the value surface prices in (a
+  deceptive control world takes its doom sibling's value).
+- **Power concentration** follows a fast takeoff (a decisive first-mover advantage)
+  and, more weakly, a coordination regime (it concentrates the governable frontier).
+- **Orthogonality, offense/defense and takeover severity** have no children. They
+  act only through the value surface.
+
+Each `gatedOdds` rule is `odds(yes) = baseOdds × ∏ research terms × ∏ modifiers`,
+evaluated per world; tractability's rule is a table. The multipliers are fixed
+content; alignment's `baseOdds` was fitted to the presets' stated views with every
+multiplier held fixed. At the default beliefs the model computes tractability
+≈ {easy .26, hard .54, near-impossible .20}, alignment in time ≈ .67, control
+≈ .56 and concentrated power ≈ .51; the headline EV is **+0.225** and p(doom)
+**23.0%**. [`causal.test.ts`](../src/engine/causal.test.ts) checks that the rules
+form a DAG in order, that the joint is a distribution whose roots carry their
+credences, and that children respond to their causes.
+
+The graph is viewable in the UI: "How these factors connect ↗" in the Beliefs panel
+opens a layered diagram ([`CausalDiagram`](../src/viz/CausalDiagram.tsx)), roots on
+top, arrows from cause to effect, each node's rationale on hover.
 
 ---
 
-## 5. The default probability model: a Bayes net
+## 5. Sliders, overrides, pins, actions and the tornado
 
-A Bayes net is the principled version of what couplings approximate. It is a
-**directed acyclic graph** over the factors plus a **conditional probability table
-(CPT)** at each node, and it defines the joint exactly:
+**Sliders.** A root's slider is its prior. A computed factor's slider shows the
+marginal its rule gives. Dragging it sets a **tilt**: a base-rate override that
+reweights the rule's states (for a binary child, one odds multiplier) until the
+marginal lands where you put it (`solveTilt`). The factor keeps responding to its
+causes, so a later change to takeoff still moves an overridden alignment-in-time.
+"Use computed" drops the override. Presets and `#beliefs=` links load their stated
+computed factors as overrides (`statedWorld`, `sharedWorld`); unstated ones are
+left to the model.
 
-```
-P(s) = ∏_f  P(s_f | parents(f))
-```
+**Hypotheticals.** The threshold sweeps and the research actions need the joint for
+beliefs other than the current ones. `reviseJoint` builds it from the current world:
+changed roots and sub-beliefs flow through the rules with the tilts held fixed, and
+a computed factor whose own credence changed is re-tilted to that level. This is
+what dragging the slider would do.
 
-**This is the default model.** The DAG and CPTs ship in the dataset
-(`bayesNet` in [`dataset.ts`](../src/model/dataset.ts)); the engine is in
-[`bayesnet.ts`](../src/engine/bayesnet.ts) and `analyze` takes an optional `net`
-argument that swaps the joint over to it. The implemented graph:
+**Pins condition.** `analyze` renormalizes the pinned distribution to sum to 1, so a
+pinned EV or p(doom) reads as "given the pins" (a conditional mean), not a
+mass-weighted slice. Pinning is learning: every correlated factor updates, causes
+and effects alike.
 
-```
-  roots (priors from your sliders): orthogonality  offenseDefense  takeoff   coordination   deception
-                                          │                          │  │          │            │
-                                          ▼              ┌───────────┘  │          │            │
-                                     tractability ───┐   │              ▼          │            │
-                                          │          │   ├──► powerConcentration ◄──┤            │
-                                          │          ▼   ▼                          │            │
-                                          └────► alignmentInTime ◄── coordination ──┘◄───────────┘
-                                                        controlDeployed ◄── takeoff
-```
+**Actions intervene.** Pushing a coordination regime into place does not make
+takeoff slower; it moves only what coordination causes. A factor push is a *partial
+intervention* ([`intervene.ts`](../src/engine/intervene.ts)): the mixture
+`(1 − λ)·P + λ·Σ_x e(x)·P_do(x)` with the smallest `λ` that produces the shift, where
+`P_do(x)` keeps the factor's non-descendants as they were and lets its descendants
+respond. For the usual push (one state up, the others scaled down) this is "with
+chance `λ = m / (1 − p)` the push succeeds and forces the target state". Every action
+has the same push strength, closing a quarter of the remaining gap. The research
+bets push sub-beliefs instead, which flow through the rules. No action targets an
+objective factor, and no action target has an objective descendant, so actions
+never move the facts.
 
-i.e. **takeoff** drives power concentration, alignment-in-time, and control-deployed;
-**coordination** also shapes power concentration (a governance regime concentrates the
-governable frontier) and buys time for alignment/control; **orthogonality** drives
-tractability, which also gates alignment-in-time; and **deception** gates
-alignment-in-time too — deceptive alignment is a *subclass of unsolved alignment* (a
-system that fakes its evaluations IS an alignment failure), so a deceptive default
-slashes the odds the race was genuinely won. (Control-deployed is deliberately NOT
-gated by deception: control is designed for untrusted systems, so deception doesn't
-make *deploying* it less likely — it voids its *effectiveness*, which the value
-surface prices in.) The roots (orthogonality, offense/defense, takeoff, coordination,
-deception) read their priors **live from the sliders**; the child factors are set by
-CPTs conditioned on their parents. The CPTs mirror the couplings (e.g.
-`P(concentrated | fast) = 0.9`, and the `deceptive_underminesAlignment` coupling is
-the independence-model rendering of the deception→alignment edge).
+**The tornado** answers a different question per kind. An *objective* factor is
+learned: the tornado conditions on each state, and its **stake** is the expected size
+of the EV revision on finding out, `Σ p(state)·|EV(state) − EV now|` (value of
+information). A wide range you are already 95% sure about is worth little. An
+*influenceable* or *contingent* factor is moved: the tornado intervenes
+(`doJoint`), and its stake is the gain still available, `EV(best) − EV now`, on the
+same footing as the action ranking. Rows are ranked by stake. Sub-beliefs are roots,
+so learning one and moving one are the same computation.
 
-**It validates as a faithful refinement, not a different universe.** The net's joint
-sums to 1; its root marginals reproduce the sliders exactly; its child marginals are
-now *derived* rather than read from the sliders (tractability skews easier because
-orthogonality-fails implies easy). At baseline beliefs the headline EV is **0.003**
-under the net vs. **0.221** under independence×couplings — an explainable shift: the
-net's CPTs imply longer odds of alignment-in-time (≈0.42) than the baseline slider
-asserts (0.65), so more mass lands in the bad corners.
-`validateBayesNet` checks acyclicity and CPT completeness/normalisation;
-[`bayesnet.test.ts`](../src/engine/bayesnet.test.ts) pins all of this.
-
-**The child-slider question is resolved — soft evidence by raking.** A probability-
-model toggle ships in the Beliefs panel (independence×couplings ↔ Bayes net). In
-net mode every slider is a *target marginal*: drag one and it's **HELD** while the
-untouched (**FLOAT**) factors re-rake to stay consistent with the net's relationships,
-via Iterative Proportional Fitting ([`softevidence.ts`](../src/engine/softevidence.ts)).
-The net's CPTs supply the associations; your touched sliders supply the marginals; IPF
-returns the minimum-KL joint matching both. Sliding alignment-in-time up raises slow
-takeoff and easy tractability — evidence flows to the parents. The reconciled joint
-drives every tab (EV, Landscape, sensitivity, Conditions) via `analyze`'s
-`jointProbability` override; actions re-rake (an action asserts a higher target on its
-factor and the effect propagates through the net).
-
-The **DAG is now viewable in the UI** — "View the network ↗" next to the
-probability-model selector opens a layered diagram of the net
-([`BayesNetDiagram`](../src/viz/BayesNetDiagram.tsx)), roots on top, arrows
-parent → child, nodes colored by kind with the dependency rationale on hover.
-
-**Settled since:**
-- **Pin semantics — conditional.** `analyze` renormalizes the pinned distribution to sum
-  to 1, so a pinned EV / p(doom) reads as "given the pins" (a conditional mean), not a
-  mass-weighted slice. Same for both probability models.
-- **Default model — the Bayes net.** It's the default joint; independence×couplings is the
-  readable opt-out. Both are kept (the `Coupling` type is not retired).
+**Outcome bands** (p(doom), disempowerment, flourishing) are thresholds on the
+hand-reasoned surface, so they always read the cached evaluator, whichever evaluator
+drives the EV.
 
 ---
 
@@ -238,12 +250,12 @@ parent → child, nodes colored by kind with the dependency rationale on hover.
 
 "How hard is alignment?" and "do we solve it in time?" are too coarse to argue with
 productively, but promoting their internal structure to first-class factors would
-multiply the scenario space (~250k cells) past what the hand-reasoned surface and the
-Conditions tab can carry. The resolution is a **two-layer belief model**
-([`src/model/alignment.ts`](../src/model/alignment.ts), engine in
-[`derive.ts`](../src/engine/derive.ts)): eight **subfactors** live in the belief layer
-— full citizens with sliders, backgrounds, preset credences, actions and tornado rows
-— and **derive** the two parent factors' credences instead of entering the space.
+multiply the scenario space (to about 1.7 million cells) past what the hand-reasoned
+surface and the conditions views can carry. The resolution is a **two-layer belief model**
+([`src/model/alignment.ts`](../src/model/alignment.ts)): eight **subfactors** live in
+the belief layer, with sliders, backgrounds, preset credences, actions and tornado
+rows, and act as causes in the tractability and alignment-in-time rules instead of
+entering the space.
 
 ```
 OBJECTIVE (the problem)                    INFLUENCEABLE (the effort)
@@ -255,47 +267,40 @@ OBJECTIVE (the problem)                    INFLUENCEABLE (the effort)
 
      │ difficulty CPT                        │ gated odds ×  ◄─── tractability
      ▼                                       ▼                    (difficulty modifier)
-  P(tractability)                        P(alignmentInTime = yes)
+  tractability                           alignmentInTime = yes
 ```
 
-Two derivations:
+The two rules:
 
 - **`tractability`** — a difficulty CPT: each objective sub-state contributes
   authored difficulty points; the total maps to a `{easy, hard, nearImpossible}`
-  distribution per combo (36 rows, generated, completeness-checked), marginalized
-  over your sub-credences.
-- **`alignmentInTime`** — gated odds: `odds(yes) = baseOdds × ∏ E[multiplier(area
-  maturity, gate state)] × E[difficulty modifier(tractability)]`. The multipliers
-  are the design's backbone: **a research bet pays off only in worlds where its
-  objective gate is open** (mature interpretability against opaque cognition is ≈
-  neutral; nascent theory in an anti-natural-corrigibility world is catastrophic).
-  The tractability modifier runs on the *already-derived* difficulty, so a doomer's
-  sub-beliefs flow through the problem into the race.
+  distribution per combo (36 rows, generated, completeness-checked).
+- **`alignmentInTime`** — gated odds: `odds(yes) = baseOdds × ∏ multiplier(area
+  maturity, gate state) × modifier(tractability) × modifiers(takeoff, coordination,
+  deception)`, per world. The multipliers are the design's backbone: **a research
+  bet pays off only in worlds where its objective gate is open** (mature
+  interpretability against opaque cognition is ≈ neutral; nascent theory in an
+  anti-natural-corrigibility world is catastrophic). The tractability modifier
+  (near-impossible cuts the odds a hundredfold) carries a doomer's sub-beliefs
+  through the problem into the race.
 
 Consequences:
 
-- The old aggregate `fundAlignment` action split into **four gated research bets**
-  (interp / oversight / theory / evals), so the Actions tab now answers *which
-  research direction is the best marginal buy given what you believe about the
-  problem*. At baseline, theory leads the four (corrigibility uncertainty is high),
-  compute-governance tops the overall margin, and every bet is gain-positive in
-  ~99% of objective worlds — none backfires.
-- Baseline sub-credences are calibrated so the derived parents reproduce the
-  long-standing baseline sliders (within a few points). Presets carry sourced
-  sub-credences whose *confidence* is calibrated against each preset's stated
-  top-level numbers (accuracy-damped sharpening: well-sourced positions barely
-  move, vaguely-sourced ones are pinned by what the entity states). The derived
-  parents track the stated credences closely — extremes included: Yampolskiy's
-  deep dive derives nearImpossible ≈ 0.96 and alignment-in-time ≈ 0.04 against
-  his stated 0.99 / 0.01. The few residual tractability gaps (Hinton, Kokotajlo,
-  Sutskever) share one shape — stated hard-but-doable numbers vs pessimistic
-  specific positions on oversight/corrigibility — and are left visible on
-  purpose. A test pins the tolerances.
-- The parent sliders show the derived distribution while the deep dive is active
-  ("derive" toggle per group); detaching restores direct sliders, and the research
-  actions fall back to small direct nudges.
-- The probability models are unchanged: derived parents are ordinary marginals, so
-  couplings and the Bayes-net raking apply exactly as before.
+- The research actions are **four gated bets** (interp / oversight / theory / evals),
+  so the Actions tab answers *which research direction is the best marginal buy
+  given what you believe about the problem*. At baseline interpretability leads the
+  four, with compute governance close behind it overall, and every bet improves EV
+  in every objective world ([`RESEARCH-PRIORITIES.md`](RESEARCH-PRIORITIES.md)).
+- Presets carry sourced sub-credences whose *confidence* is calibrated against each
+  preset's stated top-level numbers (accuracy-damped sharpening: well-sourced
+  positions barely move, vaguely-sourced ones are pinned by what the entity states).
+  A preset loads its stated tractability and alignment-in-time as overrides, so the
+  headline always shows the stated view. Without the overrides the model's own read
+  of the deep dive tracks the stated numbers closely, extremes included:
+  Yampolskiy's deep dive computes near-impossible ≈ 0.98 and alignment-in-time
+  ≈ 0.01 against his stated 0.99 / 0.01. The largest tractability gaps (Kokotajlo,
+  Sutskever) share one shape: stated hard-but-doable numbers vs pessimistic specific
+  positions on oversight/corrigibility. `presets.test.ts` pins the tolerances.
 
 ---
 
@@ -307,9 +312,9 @@ The two-model split tells you which lever to pull when the EV "feels wrong":
   to rule out bad coefficients; if the `archetype` and `cached` models disagree with
   it sharply on a high-probability cell, re-reason that cell.
 - **The *weight* on futures is wrong** → it's the **probability model**. Check the
-  couplings (or, eventually, the Bayes-net CPTs); a surprising EV often traces to an
-  unconstrained corner getting too much mass.
+  causal model's rules and the computed marginals (and any overrides you set); a
+  surprising EV often traces to an unconstrained corner getting too much mass.
 
 Keeping these separate is what lets the sensitivity tornado mean something: it
-varies `P` (pinning factors) while holding `V` fixed, so a big swing is always
-attributable to one side of the model.
+varies `P` (conditioning on objective factors, intervening on the rest) while
+holding `V` fixed, so a big swing is always attributable to one side of the model.

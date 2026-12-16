@@ -7,13 +7,16 @@ possibility-space explorer. Read this before changing code.
 
 You set **credences** over a handful of AI-safety **factors** (orthogonality,
 alignment tractability, takeoff speed, …). The engine enumerates the full
-cross-product of factor states into a probability **distribution over futures**,
+cross-product of factor states and weights it with one **causal model** (some
+factors are set by your sliders, the rest follow from their causes) into a
+probability **distribution over futures**,
 scores each future on four **value dimensions** (survival, agency, suffering,
 flourishing), and collapses that to a scalar **expected value (EV)**. From the
 same machinery it computes a **sensitivity tornado** ("where to act" vs. "value of
 information" vs. "situational awareness", keyed to factor *kind*), ranks
-**actions** by their EV gain, and lets you **compare evaluators** — a hand-set
-linear model, two least-squares *fitted* models, and a sparse hand-reasoned one.
+**actions** by their EV gain, and lets you **compare evaluators**: the
+hand-reasoned surface against two least-squares *fitted* models and a logical-gate
+model.
 Their divergence (the "model ladder") is the research signal; see
 [`docs/MODEL.md`](docs/MODEL.md).
 
@@ -47,8 +50,8 @@ One-directional layering: **`model → engine → viz/shell`** (`shell` wires
 
 | Layer | Path | Contains | Rule |
 |-------|------|----------|------|
-| `model/` | `src/model/` | Pure content: factors, states, credences, weights, outcomes, couplings, actions, presets, and the `Dataset` types. | **No logic, no React.** Data and type declarations only. |
-| `engine/` | `src/engine/` | Pure math: enumeration, probability, evaluators, EV, actions, sensitivity. | **React-free and fully unit-tested.** Imports only `@model`. |
+| `model/` | `src/model/` | Pure content: factors, states, credences, weights, outcomes, the causal model's rules, actions, presets, and the `Dataset` types. | **No logic, no React.** Data and type declarations only. |
+| `engine/` | `src/engine/` | Pure math: enumeration, the causal model's joint, interventions, evaluators, EV, actions, sensitivity, conditions. | **React-free and fully unit-tested.** Imports only `@model`. |
 | `viz/` | `src/viz/` | Presentational React (dependency-free SVG + MUI). | **Props in, no logic, no `@engine` import.** Dumb components. |
 | `shell/` | `src/shell/` | App shell: MUI theme, layout, controls, Zustand store; calls the engine and feeds results to viz. | The only layer that orchestrates. |
 
@@ -63,30 +66,31 @@ Path aliases (defined in both [`vite.config.ts`](vite.config.ts) and
 This is the most important rule. **All** AI-safety content lives in
 [`src/model/dataset.ts`](src/model/dataset.ts): the factors, their states,
 `baselineCredences`, `defaultWeights`, `linearBaseline` + `linearContributions`,
-the hand-reasoned `cachedOutcomes`, the `couplings`, and the `actions`. The engine
+the hand-reasoned `cachedOutcomes`, and the `actions`. The engine
 and UI are **content-agnostic** — they read the `Dataset` shape and render
 whatever is there. To refine the model, you almost never touch `engine/` or
-`shell/`; you edit `dataset.ts`. (Belief *presets* — public figures' stated views
-— live in the sibling [`src/model/presets.ts`](src/model/presets.ts).)
+`shell/`; you edit `dataset.ts` and its siblings. (Belief *presets* — public figures' stated views
+— live in [`src/model/presets.ts`](src/model/presets.ts); the causal model's rules,
+`dataset.causal`, in [`src/model/causal.ts`](src/model/causal.ts).)
 
 The shapes you'll edit are all in [`src/model/types.ts`](src/model/types.ts)
 (content-agnostic vocabulary), and the **canonical factor/state ids** live in
 [`src/model/ids.ts`](src/model/ids.ts) (`FACTOR_STATES`, and `SUBFACTOR_STATES`
 for the alignment deep-dive). The content is typed against those ids, so adding a
 factor, subfactor, or state in `ids.ts` ripples as **compile errors** through
-everything that must keep up (factor defs, credences, linear contributions,
-couplings, Bayes-net nodes, backgrounds, every preset) — follow the errors and
-you can't forget a touchpoint.
+everything that must keep up (factor defs, linear contributions, the causal
+model's notes, backgrounds, every preset) — follow the errors and you can't forget
+a touchpoint.
 
 The **alignment sub-layer** (subfactor definitions, the difficulty CPT, the gated
-odds, baseline sub-credences) lives in [`src/model/alignment.ts`](src/model/alignment.ts);
-its engine is [`src/engine/derive.ts`](src/engine/derive.ts). Subfactors are
-belief-layer citizens that DERIVE tractability and alignment-in-time — they never
-multiply the scenario space (docs/MODEL.md §6).
+research odds, baseline sub-credences) lives in [`src/model/alignment.ts`](src/model/alignment.ts);
+`causal.ts` builds the tractability and alignment-in-time rules from it. Subfactors
+are belief-layer citizens and causes in those two rules; the engine sums them out
+exactly, so they never multiply the scenario space (docs/MODEL.md §6).
 
 ### Add or edit a factor
 
-A `Factor` ([types.ts:23](src/model/types.ts)):
+A `Factor` ([types.ts:46](src/model/types.ts)):
 
 ```ts
 // ids.ts — the canonical id vocabulary (drives all the content typing):
@@ -125,9 +129,13 @@ takeoff: {
 
 ### baselineCredences
 
-`baselineCredences` ([types.ts:109](src/model/types.ts)) is `Record<FactorId,
-Record<StateId, number>>`. **Each factor's states must sum to 1.** A test asserts
-total probability over all scenarios is 1; broken sums will surface there.
+`baselineCredences` ([types.ts:358](src/model/types.ts)) is `Record<FactorId,
+Record<StateId, number>>` over the **root** factors only. **Each factor's states
+must sum to 1.** A computed factor (one with a causal rule) has no authored
+default: its baseline is whatever its rule gives at the baseline roots and
+sub-beliefs. `baselineWorld(dataset).credences` returns the full set, and the app
+starts there. A test asserts total probability over all scenarios is 1; broken
+sums will surface there.
 
 ### The cached / hand-reasoned cells
 
@@ -152,42 +160,73 @@ all 3,456 cells by hand:
    reasoned per-corner, not assumed uniform.
 5. **`expandCoordination`** then splits each cell into `{none, regime}` (a small
    régime-independent delta; coordination's real effect is on the *odds* of
-   alignment/control, via the couplings + Bayes net).
+   alignment/control, via the causal model).
 6. **`expandDeception`** splits each into `{faithful, deceptive}` with a
    *corner-dependent* delta: a deceptive CONTROL world takes the value of its
    DOOM sibling (the leash watched a mask), a deceptive ALIGNED world takes only a small
    penalty, and DOOM/BENIGN barely move.
-7. `cachedOutcomes = baseCells.flatMap(expandTakeoff).flatMap(expandCoordination).flatMap(expandDeception)`
-   → **3,456 cells** (after `expandSeverity`), spanning all 10 factors. A test asserts this count and that
+7. **`expandSeverity`** splits each into `{extinction, subjugation}`: in a takeover
+   world (DOOM, and deceptive CONTROL) subjugation shifts survival well up and agency
+   stays floored; everywhere else both states share the cell verbatim.
+8. `cachedOutcomes = preDeception.flatMap(expandDeception).flatMap(expandSeverity)`,
+   where `preDeception = baseCells.flatMap(expandTakeoff).flatMap(expandCoordination)`
+   → **3,456 cells**, spanning all 10 factors. A test asserts this count and that
    every enumerated scenario is reasoned.
 
 To re-author an outcome, edit the relevant `cell(...)`/`failsTable` entry (changes
 its medium anchor and both derived variants), or adjust the `takeoffDelta` /
 `takeoffClause` for a corner to change how takeoff speed moves things.
 
-### Couplings
+### The causal model
 
-`couplings` (in `dataset.ts`, `Coupling` shape in `types.ts`) correct the
-independence assumption. Each is a
-**log-linear multiplier**: every scenario matching all of its `when`
-`(factor=state)` conditions has its independent prior multiplied (`>1` boosts,
-`<1` suppresses, `0` forbids). `analyze` then **renormalizes** so total mass is
-unchanged — couplings only *redistribute* probability. Example: `fastTakeoff_
-concentrates` suppresses the (fast, diffuse) corner to `0.12×`.
+`dataset.causal` (built in [`src/model/causal.ts`](src/model/causal.ts); the
+`CausalModel` / `CausalRule` shapes are in `types.ts`) is the one probability model.
+It holds **one rule per child factor**; every factor without a rule is a **root**,
+read from its slider. Today the children are `tractability`, `alignmentInTime`,
+`controlDeployed` and `powerConcentration`. A rule is either:
 
-There's also an **opt-in Bayes net** (`bayesNet` in dataset.ts, engine in
-[`bayesnet.ts`](src/engine/bayesnet.ts)) — the principled successor to
-independence×couplings. `analyze(..., pins, jointProbability)` swaps the joint over
-to it; it's off by default. Validate edits with `validateBayesNet`. See docs/MODEL.md §5.
+- **`cpt`** — a table `P(child | sub-state combo)` over sub-beliefs (tractability's
+  difficulty CPT), or
+- **`gatedOdds`** — a binary child whose odds in each world are
+  `baseOdds × ∏ research terms × ∏ modifiers`. A research term's multiplier depends
+  on a research area's maturity *and* its gate's state; a modifier's on one factor's
+  state (e.g. takeoff and coordination on control and power concentration).
+
+Rules are ordered, and a rule may read the child of an earlier one (tractability
+feeds alignment-in-time). The engine, [`src/engine/causal.ts`](src/engine/causal.ts),
+builds the joint as roots × rules with the sub-beliefs summed out exactly
+(`causalJoint`), and resolves a belief state into a `World` (every marginal plus the
+joint): `baselineWorld` for the defaults, `statedWorld` for a preset or shared link,
+`worldFor` for a full credence set, `buildWorld` for explicit tilts. `reviseJoint` /
+`revisable` give the joint for hypothetical beliefs, which the threshold sweeps and
+the research actions use.
+
+A **tilt** is a base-rate override on a child: when the user drags a computed
+factor's slider, `solveTilt` reweights its rule so the marginal lands there, and the
+factor still responds to its causes. Presets and `#beliefs=` links load their stated
+computed factors as tilts. To change the model's dependencies, edit the multipliers
+and `baseOdds` in `causal.ts` (or the gated odds in `alignment.ts`) and keep
+`causalModel.notes` in step; the Beliefs panel's "How these factors connect" dialog
+draws the graph from the rules ([`CausalDiagram`](src/viz/CausalDiagram.tsx)).
+[`causal.test.ts`](src/engine/causal.test.ts) checks the rule order, that children
+respond to their causes, and the tilts. See docs/MODEL.md §4.
 
 ### Actions
 
-`actions` (in `dataset.ts`, `Action` shape in `types.ts`) are sets of
-`ActionDelta`s that shift
-probability mass toward a target state. **Deltas may target influenceable factors,
-and (with smaller magnitude) contingent ones — never objective factors**, since
-those are timeless facts, not features of the world-to-come. `applyAction` moves
-`magnitude` onto the target state and redistributes the remainder proportionally.
+`actions` (in `dataset.ts`, `Action` shape in `types.ts`) push probability mass
+toward a target state. Every action has the same push strength (`ACTION_PUSH`, a
+`magnitude` of 0.25: it closes a quarter of the remaining gap, `p → p + 0.25·(1 − p)`),
+so the ranking compares what a like-sized push buys on each lever.
+
+- **`deltas`** push factors. **They may target influenceable and contingent
+  factors, never objective ones**, since those are timeless facts, not features of
+  the world-to-come. They are applied as **interventions** (`actionJoint` →
+  `shiftJoint` in [`intervene.ts`](src/engine/intervene.ts)): the push reaches what
+  the factor causes and never its causes.
+- **`subDeltas`** push sub-beliefs. The four research bets act only through these;
+  the moved sub-beliefs flow through the causal rules with every tilt held fixed.
+
+`rankActions` scores each action against the baseline joint; no cost term.
 
 > ⚠️ **Adding a factor or extra states multiplies the scenario space** and will
 > break the `3,456`-cell assumptions: you may need to re-author `baseCells`, extend
@@ -202,41 +241,43 @@ Touchpoints, in order — all in `dataset.ts` unless noted. (The `coordination`
 factor, commit history, is a complete worked example of every step.)
 
 0. **`ids.ts`** — add the factor and its state ids to `FACTOR_STATES`. From here,
-   steps 1–3, 6, 8 and every preset's credences become **compile errors** until
+   steps 1, 3, 5, 7 and every preset's credences become **compile errors** until
    done — let `pnpm typecheck` walk you through the rest.
 1. **`factorDefs`** — add the factor definition (≤ 3 states; pick the `kind`).
-2. **`baselineCredences`** — add its prior; states **must sum to 1**.
+2. **`baselineCredences`** — if the factor is a root, add its prior; states **must
+   sum to 1**. A computed factor gets no entry (its rule sets its baseline).
 3. **`linearContributions`** — add per-state value contributions (use `{}` per state
    for a value-neutral factor whose effect is purely on probabilities).
 4. **Cached cells** — extend the authoring pipeline so cells cover the new factor:
    add an `expand<Factor>(cell) => CachedCell[]` step (like `expandTakeoff` /
    `expandCoordination`) and chain it into `cachedOutcomes`. This multiplies the cell
    count. (Skip only if you accept a flagged linear fallback for the new dimension.)
-5. **`couplings`** — add any dependencies so the factor is causal in the *independence*
-   model (the default).
-6. **`bayesNodes`** — add a node. Root (prior from slider) or child with a `cpt`. If it's
-   a *parent* of existing children, expand their CPTs (keys are parent states joined
-   by `|` in `parents` order). Every factor needs a node (compile-enforced; and
-   `validateBayesNet` still checks CPT completeness at runtime).
-7. **`actions`** — point any relevant action at it (objective factors stay off-limits).
-8. **`factorBackground.ts`** — add the factor's scholarly deep-dive (the "learn more"
+5. **Causal model** (`causal.ts`) — add the factor's `notes` entry (compile-enforced).
+   A root needs nothing more. A child needs a rule (a binary child is usually a
+   `gatedOdds` rule with `modifiers`), placed after any rule whose child it reads. If
+   the new factor causes existing children, add a modifier to their rules.
+6. **`actions`** — point any relevant action at it (objective factors stay off-limits).
+7. **`factorBackground.ts`** — add the factor's scholarly deep-dive (the "learn more"
    modal): a couple of `paragraphs` on the debate, the named `positions`, and ≥3
    `references` with at least one **accessible** entry point (`post`/`video`/`podcast`/
    `course`). A test (`factorBackground.test.ts`) enforces shape, https links, and the
    accessible on-ramp; verify new URLs actually resolve.
-9. **Presets** (`presets.ts`) — optional: unstated factors fall back to baseline (store
-   merge), but research-grounded credences are better. Keep `factorNotes`/citations in sync.
-10. **Tests** — update hardcoded counts (`engine.test` scenario/cell totals + the
-    cross-product title + pinned count; `fit.test` `featureCount`/`sampleCount`) and add
-    the new factor key to any literal scenario object (else its cached lookup falls back).
-11. **Docs** — bump counts in this file, `docs/FACTORS.md` (move from candidate to
+8. **Presets** (`presets.ts`) — every preset's `credences` must cover the factor, and
+   `presets.test.ts` requires a `factors[id].note` for it. Use research-grounded
+   credences and keep the notes and citations in sync. A preset's stated computed
+   factors load as base-rate overrides (see `.claude/skills/preset-refresh/SKILL.md`).
+9. **Tests** — update hardcoded counts (`engine.test` scenario/cell totals + the
+   cross-product title + pinned count; `fit.test` `featureCount`/`sampleCount`) and add
+   the new factor key to any literal scenario object (else its cached lookup falls back).
+10. **Docs** — bump counts in this file, `docs/FACTORS.md` (move from candidate to
     added), `docs/MODEL.md` (ladder param counts + scenario count), README/DESIGN.
+    Regenerate the generated docs: `pnpm exec vitest run --config scripts/findings.config.ts`.
 
 Then `pnpm typecheck && pnpm test && pnpm build` must all pass.
 
 ## "I want to add an evaluator"
 
-An `Evaluator` ([types.ts:64](src/model/types.ts)):
+An `Evaluator` ([types.ts:131](src/model/types.ts)):
 
 ```ts
 interface Evaluator {
@@ -276,14 +317,30 @@ cell was authored vs. fell back. The fitted models train only on reasoned cells.
   (`include: ['src/**/*.test.{ts,tsx}']`).
 - Coverage today:
   - [`src/engine/engine.test.ts`](src/engine/engine.test.ts) — enumeration,
-    probability, couplings (mass preservation + the specific dependencies),
-    scalarization, the evaluators, actions, sensitivity, distribution, plus
-    dataset integrity (no duplicate keys, valid ids, values in `[-1,1]`, all 3,456
-    cells authored).
+    the joint (normalization, and that a fast takeoff concentrates power and a
+    harder problem is solved in time less often), scalarization, the evaluators,
+    actions, sensitivity, distribution, the alignment sub-layer, plus dataset
+    integrity (no duplicate keys, valid ids, values in `[-1,1]`, all 3,456 cells
+    authored).
+  - [`src/engine/causal.test.ts`](src/engine/causal.test.ts) — the causal model:
+    roots vs. children, children responding to their causes, base-rate overrides,
+    and `worldFor` / `statedWorld` / `reviseJoint`.
+  - [`src/engine/intervene.test.ts`](src/engine/intervene.test.ts) — `doJoint` /
+    `shiftJoint` and actions as interventions (they never move an objective factor).
+  - [`src/engine/conditions.test.ts`](src/engine/conditions.test.ts) — the
+    conditional contrast, belief threshold, contrast grid and action conditions.
   - [`src/engine/fit.test.ts`](src/engine/fit.test.ts) — the linear solver, and
     that each rung of the model ladder fits the cached surface better than the
     last (hand-linear > fitted > fitted+pairwise in residual).
-  - [`src/model/presets.test.ts`](src/model/presets.test.ts) — preset validity.
+  - [`src/model/presets.test.ts`](src/model/presets.test.ts) — preset validity,
+    each preset loading at its stated computed factors, and the doom-calibration
+    bands.
+  - [`src/model/factorBackground.test.ts`](src/model/factorBackground.test.ts) —
+    background shape and links.
+  - [`src/shell/store.test.ts`](src/shell/store.test.ts) and
+    [`src/shell/urlBeliefs.test.ts`](src/shell/urlBeliefs.test.ts) — the belief
+    store (sliders, overrides, presets, URL loading) and share-link encoding;
+    [`src/shell/ogPreview.test.ts`](src/shell/ogPreview.test.ts) — preview cards.
   - [`src/shell/smoke.test.tsx`](src/shell/smoke.test.tsx) — renders the **whole
     component tree** once via `renderToString` to catch engine↔viz wiring crashes
     a type-check can't see.
@@ -305,10 +362,11 @@ cell was authored vs. fell back. The fitted models train only on reasoned cells.
 - **URL state lives in the hash**: `#preset=<id>` (a known preset), `#tab=<slug>`
   (active tab), `#page=about|resources|disclaimers` (the top-level pages — still no client-side
   router; pages follow the same hash pattern), and `#beliefs=<base64url>` — a full
-  CUSTOM belief set (credences,
-  sub-credences, weights, both modes) compactly encoded in
-  [`src/shell/urlBeliefs.ts`](src/shell/urlBeliefs.ts) and minted by the Beliefs
-  panel's "Copy link" button. All SSR-safe; `beliefs=` takes precedence over
+  CUSTOM belief set (credences, sub-credences, weights, and which computed factors
+  carry a hand-set override) compactly encoded in
+  [`src/shell/urlBeliefs.ts`](src/shell/urlBeliefs.ts) (schema version 2) and minted
+  by the Beliefs panel's "Copy link" button. On load, overridden computed factors
+  are held at their encoded level and the rest are recomputed (`sharedWorld`). All SSR-safe; `beliefs=` takes precedence over
   `preset=` on load, schema-mismatched payloads are ignored, and manual edits
   clear whichever share param no longer matches.
 - **Scenario threads.** Named published futures (e.g. AI 2040's plans) mapped onto

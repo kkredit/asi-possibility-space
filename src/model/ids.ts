@@ -49,8 +49,8 @@ export type KnownLinearContributions = {
 
 /**
  * The alignment SUB-LAYER id vocabulary. Subfactors are belief-layer citizens
- * (sliders, presets, backgrounds, actions, tornado rows) that DERIVE the two
- * parent factors' credences — they do not multiply the 1,728-scenario space.
+ * (sliders, presets, backgrounds, actions, tornado rows) and causes of the two
+ * parent factors — they do not multiply the scenario space.
  * Objective subfactors decompose "how hard is alignment" (→ tractability);
  * influenceable research areas decompose "do we land it in time"
  * (→ alignmentInTime), each gated by its objective twin.

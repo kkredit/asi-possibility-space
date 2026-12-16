@@ -907,7 +907,7 @@ const actions: KnownAction[] = [
     id: 'computeGovernance',
     label: 'Compute-governance / coordination regime',
     description:
-      'International coordination on frontier compute. Pushes toward a coordination regime, which buys time for alignment and control and tilts toward a more concentrated, governable frontier (all three follow from the regime through the Bayes net).',
+      'International coordination on frontier compute. Pushes toward a coordination regime, which buys time for alignment and control and tilts toward a more concentrated, governable frontier (all three follow from the regime through the causal model).',
     deltas: [{ factor: 'coordination', towardState: 'regime', magnitude: ACTION_PUSH }],
   },
   {

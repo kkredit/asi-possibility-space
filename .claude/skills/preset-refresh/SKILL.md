@@ -85,27 +85,43 @@ For every assigned preset:
 
 ## 5. Adding or changing numbers: calibrate before committing
 
-This file is a calibrated model, not free-form text. Two layers of
-`presets.test.ts` guard it:
+This file is a calibrated model, not free-form text. Know how a preset loads
+before changing its numbers. `statedWorld(dataset, p.credences, p.subCredences)`
+in `src/engine/causal.ts` resolves it: stated root factors set their sliders
+(unstated ones fall back to `dataset.baselineCredences`), the sub-credences
+feed the causal rules, and every stated *computed* factor (`tractability`,
+`alignmentInTime`, `controlDeployed`, `powerConcentration`) becomes a base-rate
+override, so the preset loads at exactly its stated level while that factor
+still responds to its causes. Unstated computed factors are left to the model.
+
+Two layers of `presets.test.ts` guard the file:
 
 - The **general suite**, run for every preset: credences/subCredences sum to
   1 per factor, every top-level factor has a non-empty note, references are
-  `https://` with in-range `refs` indices, `reconciliation` is >80 chars,
-  and — the one most likely to break on a numeric edit — `deriveCredences()`
-  must land within **±0.1** of the stated `alignmentInTime.yes` and within an
-  **L1 gap of 0.45** on `tractability` (see "derived parents stay in the
-  neighborhood of the stated top-level credences").
+  `https://` with in-range `refs` indices, `reconciliation` is >80 chars, and
+  each preset "loads with every stated computed factor at its stated level".
+  The one most likely to break on a numeric edit is "the model's own read of
+  the deep dive stays near the stated tractability and alignment": with the
+  overrides removed (`buildWorld(dataset, w.credences, w.subCredences)`), the
+  computed `alignmentInTime.yes` must land within **0.12** of the stated value
+  and `tractability` within an **L1 gap of 0.45**. The overrides hide these
+  gaps in the app; the test keeps a preset's sub-beliefs and its stated
+  top-level view from drifting apart.
 - The **`BANDS` map** near the bottom of `presets.test.ts` pins specific
-  presets' modeled extinction/takeover-total probability mass to a range
-  matching their stated doom. Touching a banded preset's numbers, or adding a
-  preset with a clear stated figure, means adding or updating its band.
+  presets' modeled extinction/takeover-total probability mass (read from the
+  `statedWorld` joint) to a range matching their stated doom. Touching a
+  banded preset's numbers, or adding a preset with a clear stated figure,
+  means adding or updating its band.
 
 **Iterate numerically, don't guess blind.** Write a throwaway
-`src/model/_scratch.test.ts` that imports `dataset`, `presets`,
-`deriveCredences`, and `analyze`/`doomMass`/`disempowermentMass`/
-`reconcileJoint` from `@engine/index`, prints the derived `alignYes` gap, the
-`tractability` L1 gap, and the modeled extinction/total % for the preset(s)
-you're touching, and run it with:
+`src/model/_scratch.test.ts` that imports `dataset`, `presets`, and
+`statedWorld`, `buildWorld`, `analyze`, `cachedEvaluator`, `doomMass` and
+`disempowermentMass` from `@engine/index`. For each preset you're touching,
+resolve `w = statedWorld(...)`, print the computed-vs-stated `alignmentInTime.yes`
+gap and `tractability` L1 gap (as the test computes them), and the modeled
+extinction/total % from
+`analyze(dataset, w.credences, p.weights ?? dataset.defaultWeights, cachedEvaluator, {}, w.joint)`.
+Run it with:
 
 ```
 pnpm exec vitest run src/model/_scratch.test.ts --reporter=verbose

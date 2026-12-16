@@ -1,8 +1,8 @@
 /**
- * Probe: does power concentration matter *conditionally* (slow takeoff / governance /
- * a survivable world), even though its marginal tornado swing is ~0? Prints a table
- * of the normalized conditional-mean EV under power=concentrated vs diffuse, across
- * conditions and weight profiles.
+ * Probe: how does power concentration's effect change *conditionally* (slow takeoff /
+ * governance / a survivable world) and across value lenses? Prints a table of the
+ * normalized conditional-mean EV under power=concentrated vs diffuse at the baseline
+ * causal-model world, across conditions and weight profiles.
  *
  *   pnpm exec vitest run --config scripts/probe.config.ts
  */
@@ -24,7 +24,6 @@ const conditions: { name: string; pins: Pins }[] = [
   { name: 'benign & slow', pins: { orthogonality: 'fails', takeoff: 'slow' } },
   { name: 'we-win world: aligned & slow & regime', pins: { alignmentInTime: 'yes', takeoff: 'slow', coordination: 'regime' } },
 ];
-
 
 test('power concentration conditional gap', () => {
   const rows: string[] = [];

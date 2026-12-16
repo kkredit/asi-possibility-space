@@ -1,58 +1,52 @@
 /**
- * actionConditions prototype → docs/ACTION-CONDITIONS.md
+ * Action conditions → docs/ACTION-CONDITIONS.md
  *
  * The INVERSE of "given beliefs, what action?" — for each action, under what
  * conditions is it the one to pursue?
  *
- * Method (see the design note in chat): the "conditions" are the factors NO action
- * can move — the five OBJECTIVE factors (orthogonality, tractability, offense/defense,
- * takeoff, deception). Every action moves only non-objective factors, so conditioning
- * on the objective ones leaves every action room to act, apples-to-apples. For each
- * objective-world w (a joint assignment of the 5, weighted by its coupled prior) we
- * compute each action's conditional-mean EV gain, then ask where action A is the
- * *best* lever — A vs. the best alternative (including "do nothing" = 0), because
- * every action beats nothing almost everywhere, so "A vs nothing" is uninformative.
+ * The "conditions" are the factors NO action can move: the OBJECTIVE factors. Every
+ * action moves only non-objective factors, so conditioning on the objective ones
+ * leaves every action room to act, apples-to-apples. For each objective-world w (a
+ * joint assignment of the objective factors, weighted by its baseline probability)
+ * we take each action's conditional-mean EV gain (the post-action joint conditioned
+ * on w), then ask where action A is the *best* lever — A vs. the best alternative
+ * (including "do nothing" = 0), because every action beats nothing almost
+ * everywhere, so "A vs nothing" is uninformative.
  *
- * Outputs per action: the share of worlds where it's the best lever, a crux tornado
+ * This is the computation behind the Actions tab's conditions view
+ * (`actionConditions` in src/engine/conditions.ts); the script checks its shares
+ * against that function and adds per-answer best-lever shares the app doesn't show.
+ * Outputs per action: the share of worlds where it's the best lever, a crux table
  * (which objective question most flips whether A is best), and the top favorable /
- * unfavorable conditions. This is a script prototype; if the shape is right it graduates
- * to an "action mode" on the Conditions tab (reusing the tornado / heatmap / threshold
- * viz). Regenerate with:
+ * unfavorable conditions. Regenerate with:
  *   pnpm exec vitest run --config scripts/findings.config.ts
  */
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { dataset } from '@model/dataset';
-import { applyAction } from '@engine/index';
+import { actionConditions } from '@engine/index';
 import {
-  actionLabel,
-  base,
-  condMean,
+  actionTargets,
   docLines,
+  ev,
   factorLabel,
-  objectiveWorlds,
+  makeJointFor,
+  objectiveWorldGains,
   pct,
   sev,
   stateLabel,
+  W,
+  world0,
 } from './lib';
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../docs/ACTION-CONDITIONS.md');
 
 const objectives = dataset.factors.filter((f) => f.kind === 'objective');
-const objIds = objectives.map((f) => f.id);
 
 // ── the objective-world distribution (the "conditions" space) ────────────────
-const { worlds, worldProb, worldPins } = objectiveWorlds();
-
 // gain[actionId][world] = conditional-mean EV improvement of that action in that world
-const baseByWorld: Record<string, number> = {};
-for (const w of worlds) baseByWorld[w] = condMean(base, worldPins[w]);
-const gain: Record<string, Record<string, number>> = {};
-for (const a of dataset.actions) {
-  gain[a.id] = {};
-  for (const w of worlds) gain[a.id][w] = condMean(applyAction(base, a), worldPins[w]) - baseByWorld[w];
-}
+const { worlds, worldProb, worldPins, gain } = objectiveWorldGains();
 
 /** In world w, is action A the best lever? (A vs best alternative, floored at do-nothing.) */
 function marginOf(aid: string, w: string): number {
@@ -70,13 +64,14 @@ P('> Regenerate: `pnpm exec vitest run --config scripts/findings.config.ts`.');
 P('>');
 P('> The inverse of the "where to act" tornado: for each action, the region of');
 P('> conditions where it is the **best lever to pursue** (vs. the best alternative,');
-P('> floored at doing nothing). Conditions = the 5 objective factors (the exogenous');
-P('> facts no action can move). Independence × couplings model (the app defaults to the Bayes net) + cached value surface.');
+P(`> floored at doing nothing). Conditions = the ${objectives.length} objective factors (the exogenous`);
+P('> facts no action can move). The causal model at the default beliefs, actions scored as');
+P('> interventions, the cached value surface: the numbers the Actions tab\'s conditions view shows.');
 P();
 P('**How to read a crux table:** each row is an objective question; the cells show, for');
 P('each of its answers, the *share of that answer\'s worlds where this action is best* and');
 P('the *mean margin* over the next-best alternative (positive = this action wins). A row');
-P('whose win-share crosses 50% across answers is a **verdict-flipper** — that question');
+P('whose win-share crosses 50% across answers is a **verdict-flipper**: that question');
 P('decides whether to pursue the action.');
 P();
 
@@ -101,7 +96,7 @@ P('| Action | best lever in | positive gain in |');
 P('|---|---:|---:|');
 for (const a of ranked) P(`| ${a.label} | **${pct(winShare[a.id])}** | ${pct(worthShare[a.id])} |`);
 P();
-P('The best-lever shares sum to ~100% (one action wins each world). "Positive gain" can exceed it — several actions help a world; only one is *best*.');
+P('The best-lever shares sum to ~100% (one action wins each world). "Positive gain" can exceed it: several actions help a world; only one is *best*.');
 P();
 
 // ── per-action detail ────────────────────────────────────────────────────────
@@ -110,7 +105,7 @@ for (const a of ranked) {
   P();
   P(`## ${a.label}`);
   P();
-  P(`Best lever in **${pct(winShare[a.id])}** of objective worlds · moves ${a.deltas.map((d) => `${factorLabel(d.factor)}→${stateLabel(d.factor, d.towardState)}`).join(', ')}.`);
+  P(`Best lever in **${pct(winShare[a.id])}** of objective worlds · pushes ${actionTargets(a)}.`);
   P();
 
   // Crux table: per objective factor, per state, win-share + mean margin.
@@ -146,9 +141,9 @@ for (const a of ranked) {
   if (winShare[a.id] > 0.5) {
     P(`**Verdict:** the default priority. It yields the top slot mainly when **${factorLabel(top.fid)} = ${stateLabel(top.fid, topWorstState.s)}** (best-lever share drops to ${pct(topWorstState.winShare)} there).`);
   } else if (winShare[a.id] > 0) {
-    P(`**Verdict:** a *conditional* priority — pursue it when **${factorLabel(top.fid)} = ${stateLabel(top.fid, topBestState.s)}** (best-lever share ${pct(topBestState.winShare)}); otherwise a lower priority.`);
+    P(`**Verdict:** a *conditional* priority: pursue it when **${factorLabel(top.fid)} = ${stateLabel(top.fid, topBestState.s)}** (best-lever share ${pct(topBestState.winShare)}); otherwise a lower priority.`);
   } else {
-    P('**Verdict:** never the single best lever in this model — another action always beats it. (Its gain may still be positive; it just never tops the field.)');
+    P('**Verdict:** never the single best lever in this model; another action always beats it. (Its gain may still be positive; it just never tops the field.)');
   }
   P();
   P('| Crux (objective question) | answer | best-lever share | mean margin | flips? |');
@@ -184,8 +179,15 @@ for (const a of ranked) {
 
 P('---');
 P();
-P('*Prototype. Caveat from the findings: the actions are largely correlated, so several have small or empty best-lever regions — the output reads "pursue A only when [narrow crux]." That is the honest answer, and also the case for designing more differentiated actions (adding the open-source/antitrust lever, for instance, is what gives orthogonality a top-action flip). Conditioning is on objective factors only; a fuller version would also let you condition on the influenceable/contingent factors an action doesn\'t itself move.*');
+const empty = ranked.filter((a) => winShare[a.id] <= 0);
+P(`*Model outputs, not predictions.${empty.length ? ` ${empty.map((a) => a.label).join(', ')} never top${empty.length === 1 ? 's' : ''} an objective world: in each one, some other action buys more.` : ''} Conditioning here is on objective factors only; the app's conditions view can also condition on factors an action doesn't itself move.*`);
 
 test('action conditions → docs/ACTION-CONDITIONS.md', () => {
+  // The shares above are the app's: check them against the engine's conditions view.
+  for (const a of dataset.actions) {
+    const app = actionConditions(dataset, world0.credences, W, ev, a, {}, 'margin', world0.subCredences, makeJointFor(world0));
+    expect(app.bestLeverShare).toBeCloseTo(winShare[a.id], 9);
+    expect(app.positiveGainShare).toBeCloseTo(worthShare[a.id], 9);
+  }
   save(OUT);
 });

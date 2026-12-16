@@ -40,8 +40,9 @@ The per-beliefs preview is fully implemented and unit-tested in
   set (EV and the three outcome bands).
 - `bannerSvg(shared)` → the 1200×630 per-beliefs card (EV, spectrum gauge with a
   needle, p(doom) / p(disempowered) / p(flourishing)).
-- `outcomeFor(shared)` runs the real engine on the shared beliefs, honoring the
-  link's probability model and derived/direct alignment mode.
+- `outcomeFor(shared)` runs the real engine on the shared beliefs exactly as the
+  app does on load (`sharedWorld`: the link's overridden computed factors held at
+  their encoded level, the rest recomputed by the causal model).
 
 Everything is DOM-free, so the same code runs in the browser, a build script, or an
 edge function unchanged.

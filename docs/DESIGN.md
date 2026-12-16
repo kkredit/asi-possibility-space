@@ -67,11 +67,10 @@ world. The set of all scenarios is the cross-product of factor states. With the 
 dimension and shrinks the cross-product. Pin the objective factors to your best guess and explore
 just the influenceable subspace; or pin everything except one factor to study it in isolation.
 
-**Scenario probability**: two models ship. The **Bayes net** (the default) defines the joint
-via a DAG + CPTs and rakes to your slider marginals; **independence × couplings** — where
-`P(scenario) = ∏ P(state_f)` corrected by a sparse set of dependency multipliers — is the
-readable opt-out. Known dependencies (e.g. "fast takeoff makes alignment-in-time less likely")
-are captured either way. See [`MODEL.md`](MODEL.md) §4–§5.
+**Scenario probability**: one **causal model**. Each factor is a root, read from its slider, or
+a child computed by one rule from its causes (e.g. a fast takeoff makes alignment-in-time less
+likely and concentrated power more likely). Setting a computed factor's slider shifts that rule's
+base rate, and the factor still responds to its causes. See [`MODEL.md`](MODEL.md) §4–§5.
 
 ### 2.3 Value (multi-dimensional)
 
@@ -99,10 +98,12 @@ outcome `{ narrative, valueVector }` (or `undefined` if it has no opinion on tha
 - **Linear evaluator** — `value_d = baseline_d + Σ_f w[f, state, d]`. No interactions between
   factors. Tests the "nice result" hypothesis: *is the space approximately linear?*
 - **Cached / hand-reasoned evaluator** — a lookup table keyed by the scenario tuple, with an
-  authored narrative + value vector per cell. It now covers **all 1,728 scenarios** (built from
-  144 anchor cells expanded along takeoff × coordination × deception; a test enforces full
-  coverage). Any genuinely missing cell would fall back to the linear evaluator.
-- **(Future) rule/logic evaluator; Bayes-net; LLM-assisted evaluator.**
+  authored narrative + value vector per cell. It covers **all 3,456 scenarios** (built from
+  144 anchor cells expanded along takeoff × coordination × deception × takeover severity; a test
+  enforces full coverage). Any genuinely missing cell would fall back to the linear evaluator.
+- **Fitted and logical-gate evaluators** — least-squares fits and an `archetype` régime classifier,
+  measured against the cached surface (the model ladder, [`MODEL.md`](MODEL.md) §2–3).
+- **(Future) LLM-assisted evaluator.**
 
 The **comparison view** is itself the research output: plot cached value vs. linear value per
 scenario; the **residuals quantify how non-linear reality is**, and the biggest divergences point
@@ -113,20 +114,24 @@ converge on "how these things fundamentally relate."
 ### 2.5 Actions
 
 An **action** is something you could do now. It's modeled as a bundle of **deltas on influenceable
-factors** (objective factors are off-limits by construction). Each delta shifts probability mass
-toward a target state by some magnitude. To rank actions:
+factors** or on the alignment deep dive's research sub-beliefs (objective factors are off-limits by
+construction). Each delta pushes probability mass toward a target state, every action with the same
+strength. A factor push is an **intervention**: it moves what the factor causes, never its causes.
+To rank actions:
 
 ```
 EV_baseline = Σ_s P(s)·V(s)
-For each action a:  EV_a = Σ_s P_a(s)·V(s)     # P_a uses the shifted credences
+For each action a:  EV_a = Σ_s P_a(s)·V(s)     # P_a is the joint after the action's intervention
 action value(a) = EV_a − EV_baseline           # optionally − cost(a)
 max-EV action = argmax_a action value(a)
 ```
 
 ### 2.6 Sensitivity → "where to act"
 
-For each factor, compute the EV swing as it's pinned across its states (a **tornado chart**),
-**color-coded by kind**:
+For each factor, compute the EV at each of its states (a **tornado chart**), **color-coded by
+kind**. An objective factor is *learned* (conditioned on); any other factor is *moved* (intervened
+on). Rows are ranked by what is at stake at your current beliefs: the expected EV revision on
+learning an objective fact, or the gain still available by steering anything else to its best state:
 
 - **Influenceable** + big swing → *act here* (and an action probably exists for it).
 - **Objective** + big swing → *value of information*: your EV hinges on a fact you're unsure of;
@@ -289,14 +294,18 @@ not a claim they're immutable.
 
 1. **Value dimensions** — **survival / agency / suffering / flourishing**, defaults
    weighted toward survival & suffering. Kept.
-2. **Factor set** — grew from the original six to **9** (added coordination and
-   deceptive alignment; power concentration reclassified objective→influenceable). See §5.
+2. **Factor set** — grew from the original six to **10** (added takeoff, coordination,
+   deceptive alignment and takeover severity; power concentration reclassified
+   objective→influenceable). See [`FACTORS.md`](FACTORS.md).
 3. **Offense/defense balance — objective.** No action attaches to the *balance* itself: a
    sufficiently capable system finds what's optimal for both attack and defense, so the
-   balance is a structural fact we observe, not steer. d/acc is modeled as boosting realized
-   *control*, not moving the balance.
-4. **Dependencies — both models, Bayes net is the default.** Independence×couplings remains
-   as a readable opt-out; the **Bayes net** (with soft-evidence raking) is the default joint.
+   balance is a structural fact we observe, not steer. Defensive acceleration (d/acc) has no
+   action of its own: building defensive technology shows up as realized *control*, so it is
+   part of *Standardize AI control*.
+4. **Dependencies — one causal model.** Every factor is a root set by its slider or a child
+   computed by a rule from its causes; the alignment deep dive's sub-beliefs are causes too.
+   Setting a computed factor by hand overrides its base rate and keeps its causes. See
+   [`MODEL.md`](MODEL.md) §4–5.
 5. **Action cost — omitted for now.** Actions are ranked by **raw EV gain**; a
    cost/feasibility term is out of scope (cost is per-actor and subjective).
 6. **Name** — **ASI Possibility Space**.
@@ -304,8 +313,11 @@ not a claim they're immutable.
    renormalizes to sum to 1), so a pinned EV / p(doom) reads as "given this factor," not a
    mass-weighted slice.
 8. **Coordination → power concentration** — a governance regime is modeled as *concentrating*
-   the (governable) frontier; flip the coordination→power coupling/CPT to model governance-as-
-   openness instead.
+   the (governable) frontier; flip the coordination modifier on power concentration's rule
+   (`src/model/causal.ts`) to model governance-as-openness instead.
+9. **Actions are interventions with equal push.** Every action closes a quarter of the
+   remaining gap on its target, so the ranking compares what a like-sized push buys on each
+   lever, and a push reaches only what its target causes.
 
 ---
 
@@ -314,8 +326,6 @@ not a claim they're immutable.
 - **Single decision-maker frame** for actions (no game-theoretic interaction between actors' choices).
 - **Point estimates, not distributions** — values and credences are single numbers, not ranges.
 - **No action-cost term** (§9.5) — rankings are raw EV gain, not EV-per-unit-effort.
-- The **`Coupling`** type and the Bayes-net CPTs encode the same dependencies two ways; kept in
-  parallel (couplings are the readable model, the net is the principled default).
 
 *(The former "sparse cached evaluator / cells fall back to linear" limitation is resolved — all
-1,728 scenarios are now hand-reasoned; a test enforces full coverage.)*
+3,456 scenarios are now hand-reasoned; a test enforces full coverage.)*

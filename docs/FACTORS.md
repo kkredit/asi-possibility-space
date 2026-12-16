@@ -19,7 +19,7 @@ modulates one).
 | 1 | Orthogonality | objective | 2 | top gate: benign-attractor vs misalignment-default |
 | 2 | Alignment tractability | objective | 3 | difficulty in principle |
 | 3 | Offense/defense balance | objective | 3 | does one defector end everyone |
-| 4 | Takeoff speed | objective | 3 | calendar time to react; couples to 5–8 |
+| 4 | Takeoff speed | objective | 3 | calendar time to react; a cause of 5–7 |
 | 5 | Power concentration | influenceable | 2 | few actors vs proliferated |
 | 6 | Alignment solved in time | influenceable | 2 | gate: did we field aligned ASI |
 | 7 | Control deployed | influenceable | 2 | gate: is a misaligned system leashed |
@@ -36,7 +36,7 @@ a factor, keep its background in sync (the checklist in `AGENTS.md` points at it
 **Kind mix:** 6 objective, 4 influenceable, 0 contingent. (Power concentration moved
 from contingent → influenceable: it's influenceable *in principle* — antitrust,
 open-source policy, compute licensing all push on it — and how much leverage one
-really has is left to the slider/couplings rather than baked into the taxonomy. The
+really has is left to the slider and the causal model rather than baked into the taxonomy. The
 `contingent` kind is retained in the model for future use.) Adding deception (#9)
 made the control gate honest — it's what lets a control-pessimist's stated p(doom)
 be reproduced by the model (see [`MODEL.md`](MODEL.md) and the preset calibration).
@@ -45,13 +45,12 @@ now splits each archetype in two (eleven régimes in the `archetype` evaluator, 
 more than a new objective one* — but deception earned its objective slot by changing
 the *meaning* of an existing gate rather than adding an independent pull.
 
-**Power concentration (5) looks inert but isn't.** Its marginal tornado swing is ≈ 0,
-which is a *metric* artifact, not a fact about the factor: its effect is moot in the
-doom corner (a misaligned takeover moots who held power), sign-split elsewhere
-(concentration buys survival-safety but costs agency), and the default weights are
-survival-heavy. Measured on **agency** alone it is a top-3 lever, and it swings hard
-*conditional* on a survivable world (see [`FINDINGS.md`](FINDINGS.md) §7). The value
-surface now also carries a **power-concentration × coordination** interaction: a
+**Power concentration (5) is sign-split.** Concentration buys survival and suffering
+safety and costs agency, and it is moot in the doom corner (a misaligned takeover moots
+who held power). Under the default weights a concentrated frontier scores better, so
+*Broaden frontier access* is the one action that lowers EV; measured on **agency** alone
+the sign flips and the same action ranks first (see [`FINDINGS.md`](FINDINGS.md) §7). The
+value surface also carries a **power-concentration × coordination** interaction: a
 governance regime checks concentrated power (agency recovers) but centralizes an
 already-diffuse world (agency dips) — governance changes what concentration *means*.
 The "measure by" selector on the *Factors* tornado surfaces this per dimension.
@@ -64,8 +63,8 @@ The standing request to "model alignment in more detail" is now resolved by a
 **two-layer belief model** rather than new first-class factors: eight subfactors
 (4 objective — interpretability legibility, value specification, corrigibility
 basin, oversight scalability; 4 influenceable research areas — interp, scalable
-oversight, agent foundations, evals) live in the belief layer and **derive**
-`tractability` and `alignment-in-time` (docs/MODEL.md §6,
+oversight, agent foundations, evals) live in the belief layer as **causes** of
+`tractability` and `alignment-in-time` in the causal model (docs/MODEL.md §6,
 [`src/model/alignment.ts`](../src/model/alignment.ts)). They carry sliders,
 backgrounds, preset credences, actions and tornado rows — everything a factor has —
 at **zero scenario-space cost**. This is now the default pattern for refining an
@@ -79,10 +78,10 @@ and arguable.
 
 | Candidate | Kind | States | Verdict | One-line reason |
 |-----------|------|:---:|:---:|-----------------|
-| **Coordination regime achieved** | influenceable | 2 | ✅ **Added** | Now factor #8 — fills the influenceable gap; `computeGovernance` targets it; causes 6 & 7 via couplings + Bayes net |
+| **Coordination regime achieved** | influenceable | 2 | ✅ **Added** | Now factor #8 — fills the influenceable gap; `computeGovernance` targets it; a cause of 6 & 7 in the causal model |
 | **Deceptive alignment / sharp left turn** | objective | 2 | ✅ **Added** | Factor #9 — gates whether deployed control can be trusted; corner-dependent value (CONTROL takes its DOOM sibling's value, ALIGNED takes a small penalty). Closed the control-pessimist p(doom) gap |
 | **Competitive race pressure** | contingent | 2–3 | **Med-High** | Fills the contingent gap; drives whether 6 & 7 land in time |
-| **Warning shot occurs** | contingent | 2 | **Medium** | A real driver of response, but acts *through* 6/7 — maybe a coupling, not a factor |
+| **Warning shot occurs** | contingent | 2 | **Medium** | A real driver of response, but acts *through* 6/7 — maybe a sub-belief feeding their rules, not a factor |
 | **Timeline to ASI** | objective | 3 | **Low-Med** | Largely collinear with takeoff speed |
 | **Multipolar vs singleton** | contingent | 2 | **Low** | Substantially redundant with power concentration |
 | **Whose values / alignment target** | influenceable | 2–3 | **Low-Med** | Better captured by the *agency* value dimension than a new axis |
@@ -97,7 +96,7 @@ and defects once decisively capable. It's now explicit, with a **corner-dependen
 value delta (`expandDeception`): a `deceptive` CONTROL world takes the value of its DOOM
 sibling (the leash watched a mask), a `deceptive` ALIGNED world takes only a small penalty,
 and DOOM/BENIGN barely move. Deception's bearing on whether alignment is genuinely solved is
-probabilistic (couplings and the Bayes-net CPT), not a value delta.
+probabilistic (a modifier in alignment-in-time's causal rule), not a value delta.
 This was the missing parameter behind the stated-vs-model p(doom) gap — a
 control-pessimist with high deception credence (e.g. Kokotajlo) now sees their doom
 mass rise toward their stated number. Cost: ×2 → 1,728 scenarios.
@@ -105,8 +104,8 @@ mass rise toward their stated number. Cost: ×2 → 1,728 scenarios.
 **Coordination regime achieved** *(influenceable, 2: `regime` / `none`)* — ✅ **shipped as factor #8.**
 `computeGovernance` now targets it directly; its small direct value delta is mixed
 (collective restraint vs. centralization), and its real leverage is upstream — it
-raises the odds of alignment-in-time and control-deployed via two couplings (and,
-under the Bayes net, as a parent of both, viewable in the network diagram). Space
+raises the odds of alignment-in-time and control-deployed as a cause of both in the
+causal model (viewable under "How these factors connect"). Space
 doubled 432 → 864; the cached cells were extended with a régime-independent delta
 (`expandCoordination`) rather than re-authored.
 
@@ -116,8 +115,8 @@ this would be the first — race intensity is a distinct situational fact (you c
 concentrated *and* cooperative frontier, or
 a concentrated cutthroat one). It's a primary driver of whether alignment/control are
 fielded in time, and it pairs naturally with the coordination factor as its mirror.
-Risk: partial overlap with takeoff (fast takeoff intensifies racing) — manage with a
-coupling rather than by dropping it.
+Risk: partial overlap with takeoff (fast takeoff intensifies racing); manage it by making
+takeoff one of its causes in the causal model rather than by dropping it.
 
 ### The ones to *not* add (and why that's the useful conclusion)
 
@@ -129,11 +128,12 @@ coupling rather than by dropping it.
 - **Whose values** is real but is a refinement of the **agency** value dimension, not
   a probability factor — model it there.
 - **Warning shot** is a *cause* of the influenceable factors moving, not a value
-  determinant in itself. It's a better fit as a **coupling** (or an action's
-  enabling condition) than as a factor that multiplies the whole space.
+  determinant in itself. It's a better fit as a **cause in the causal model** (a
+  sub-belief feeding their rules, or an action's enabling condition) than as a factor
+  that multiplies the whole space.
 
 The general lesson: several "obvious" factors are either redundant with an existing
-one, or belong in the **value dimensions**, the **couplings**, or the **actions**
+one, or belong in the **value dimensions**, the **causal model's rules**, or the **actions**
 rather than as a new axis. The scenario space is the most expensive place to put a
 new idea.
 
@@ -173,9 +173,9 @@ disciplines keep this sane:
    control gate honest and closed the control-pessimist p(doom) gap.
 
 I would still **defer** competitive race pressure to a later step and model
-warning-shots / timeline as **couplings**, not factors. Space is now 3,456; further
+warning-shots / timeline as **causes in the causal model**, not factors. Space is now 3,456; further
 factors should clear a high bar (a new gate or gate-modulator, not another pull).
 
 The cheaper win from here is to **re-reason the high-residual cells**
-the `archetype` model flags ([`MODEL.md`](MODEL.md) §3) — improving the existing 1,728
+the `archetype` model flags ([`MODEL.md`](MODEL.md) §3) — improving the existing 3,456
 sharpens every model on the ladder at zero space cost.
