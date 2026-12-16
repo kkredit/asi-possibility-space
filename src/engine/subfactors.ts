@@ -1,16 +1,19 @@
 import type { Credences, Dataset, Evaluator, SubCredences, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
 import { deriveCredences } from '@engine/derive';
+import { independenceJoint, shiftJoint } from '@engine/intervene';
 import type { MakeJoint } from '@engine/conditions';
 import type { Pins } from '@engine/scenarios';
 import type { SensitivityRow } from '@engine/sensitivity';
 
 /**
  * Tornado rows for the subfactors: pin each sub-state (point mass), re-derive the
- * parents, and record the EV range — the same read as the factor tornado, colored
- * by the subfactor's kind (objective ⇒ value of information, influenceable ⇒ act).
- * Pinning a sub-state re-derives the parents, so under the Bayes-net model each
- * pinned set is re-raked via `makeJoint` (matching the rest of the app).
+ * parents, and record the EV range — the same read as the factor tornado, with the
+ * same split by kind. An OBJECTIVE subfactor is something you learn, so the
+ * re-derived parent marginals are taken as new beliefs (re-raked via `makeJoint`
+ * under the Bayes-net model). An INFLUENCEABLE one is a research effort you move,
+ * so the change it makes to the parents is applied as an intervention on the
+ * current joint, matching how the research actions are scored.
  */
 export function subfactorSensitivity(
   dataset: Dataset,
@@ -23,6 +26,7 @@ export function subfactorSensitivity(
 ): SensitivityRow[] {
   if (!dataset.subfactors?.length) return [];
   const rows: SensitivityRow[] = [];
+  const base = makeJoint?.(credences) ?? independenceJoint(dataset, credences);
   for (const sf of dataset.subfactors) {
     let evLow = Infinity;
     let evHigh = -Infinity;
@@ -34,7 +38,11 @@ export function subfactorSensitivity(
         [sf.id]: Object.fromEntries(sf.states.map((s) => [s.id, s.id === st.id ? 1 : 0])),
       };
       const derived = deriveCredences(dataset, credences, pinned);
-      const ev = analyze(dataset, derived, weights, evaluator, pins, makeJoint?.(derived)).ev;
+      const joint =
+        sf.kind === 'objective'
+          ? makeJoint?.(derived) ?? independenceJoint(dataset, derived)
+          : shiftJoint(dataset, base, credences, derived);
+      const ev = analyze(dataset, derived, weights, evaluator, pins, joint).ev;
       if (ev > evHigh) {
         evHigh = ev;
         bestStateId = st.id;

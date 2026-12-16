@@ -51,7 +51,7 @@ export function BeliefThreshold({ data, factorLabel, stateLabel }: Props) {
     <Box>
       <Typography variant="body2" sx={{ color: c.bone, mb: 0.5 }}>{verdict}</Typography>
       <Typography variant="caption" sx={{ color: c.faint, display: 'block', mb: 1 }}>
-        net EV of the choice as your credence in {factorLabel} = {stateLabel} sweeps 0 → 100% (independence model)
+        net EV of the choice as your credence in {factorLabel} = {stateLabel} sweeps 0 → 100%
       </Typography>
       <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Belief-threshold sweep" style={{ maxWidth: width }}>
         {/* favorable / unfavorable bands */}

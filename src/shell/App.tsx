@@ -16,7 +16,6 @@ import {
   reconcileJoint,
   scalarize,
   scenarioKey,
-  shiftedCredences,
   zeroVector,
 } from '@engine/index';
 import { Controls } from '@shell/controls/Controls';
@@ -171,9 +170,8 @@ export function App() {
   // and analyze falls back to the credences × couplings path.
   const jointProbability = probabilityModel === 'bayesNet' ? bayesProbability ?? undefined : undefined;
   const netMode = probabilityModel === 'bayesNet';
-  // Joint FACTORY for the conditions/threshold/action tools, which perturb credences
-  // (sweep a marginal, apply an action) and so must re-rake per configuration rather
-  // than reuse a stale joint. Undefined in independence mode (analyze falls back to
+  // Joint FACTORY for the conditions/threshold tools, which sweep a belief and so
+  // need the joint re-raked at each swept credence rather than a stale one. Undefined in independence mode (analyze falls back to
   // credences × couplings). Memoized so the tools' single-render memos stay warm.
   const makeJoint = useMemo(
     () =>
@@ -217,21 +215,8 @@ export function App() {
   }, [weights, tab]);
   const actions = useMemo(() => {
     if (tab !== 1) return null;
-    if (!netMode || !dataset.bayesNet) return rankActions(dataset, credences, weights, evaluator, pins, subCredences);
-    // Net mode: apply the action to the credence marginals (through the sub-layer
-    // when it's active), then re-rake the net's correlation structure to the
-    // shifted marginals so the effect propagates.
-    const baselineEv = analysis.ev;
-    const ranked = dataset.actions
-      .map((action) => {
-        const shifted = shiftedCredences(dataset, credences, action, subCredences);
-        const r = reconcileJoint(dataset.bayesNet!, dataset.factors, shifted, shifted);
-        const res = analyze(dataset, credences, weights, evaluator, pins, r.probability);
-        return { action, ev: res.ev, evGain: res.ev - baselineEv, evVector: res.evVector };
-      })
-      .sort((a, b) => b.evGain - a.evGain);
-    return { baselineEv, ranked };
-  }, [tab, netMode, credences, weights, evaluator, pins, analysis, subCredences]);
+    return rankActions(dataset, credences, weights, evaluator, pins, subCredences, jointProbability);
+  }, [tab, credences, weights, evaluator, pins, subCredences, jointProbability]);
   // The scatter plots a comparison model (x) against the hand-reasoned surface (y).
   // Comparing cached-vs-cached is a useless diagonal, so when cached is selected we
   // fall back to the fitted additive model — the honest null model.

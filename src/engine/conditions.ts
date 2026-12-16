@@ -12,7 +12,8 @@ import type {
   ValueVector,
 } from '@model/types';
 import { analyze } from '@engine/analyze';
-import { shiftedCredences, withMarginal } from '@engine/actions';
+import { actionJoint, withMarginal } from '@engine/actions';
+import { independenceJoint } from '@engine/intervene';
 import { scenarioKey, type Pins } from '@engine/scenarios';
 
 /**
@@ -517,7 +518,7 @@ function computeActionWorlds(
   makeJoint?: MakeJoint,
 ): { worlds: ActionWorld[]; condIds: FactorId[] } {
   const condIds = conditionFactorIds(dataset, given);
-  const baseJoint = makeJoint?.(credences);
+  const baseJoint = makeJoint?.(credences) ?? independenceJoint(dataset, credences);
   const scenarios = analyze(dataset, credences, weights, evaluator, given, baseJoint).scenarios;
   const probByKey: Record<string, number> = {};
   const pinsByKey: Record<string, Pins> = {};
@@ -530,12 +531,13 @@ function computeActionWorlds(
       pinsByKey[key] = p;
     }
   }
-  // Rake each action's shifted credences ONCE (not per objective-world): the joint is
-  // global, then conditioned per world via analyze's pins.
-  const shifted = dataset.actions.map((a) => {
-    const c = shiftedCredences(dataset, credences, a, subCredences);
-    return { id: a.id, credences: c, joint: makeJoint?.(c) };
-  });
+  // Intervene ONCE per action (not per objective-world): actions never move the
+  // objective factors, so conditioning the post-action joint on a world via
+  // analyze's pins is the action's effect within that world.
+  const shifted = dataset.actions.map((a) => ({
+    id: a.id,
+    joint: actionJoint(dataset, baseJoint, credences, a, subCredences),
+  }));
   const worlds: ActionWorld[] = [];
   for (const key of Object.keys(probByKey)) {
     const pins = pinsByKey[key];
@@ -543,7 +545,7 @@ function computeActionWorlds(
     let gainA = 0;
     let bestOther = 0; // do-nothing floor
     for (const s of shifted) {
-      const g = condMeanEV(dataset, s.credences, weights, evaluator, pins, s.joint) - baseEV;
+      const g = condMeanEV(dataset, credences, weights, evaluator, pins, s.joint) - baseEV;
       if (s.id === action.id) gainA = g;
       else bestOther = Math.max(bestOther, g);
     }

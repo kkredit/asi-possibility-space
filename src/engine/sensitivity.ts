@@ -1,5 +1,6 @@
 import type { Credences, Dataset, Evaluator, FactorKind, Scenario, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
+import { doJoint, independenceJoint } from '@engine/intervene';
 import type { Pins } from '@engine/scenarios';
 
 export interface SensitivityRow {
@@ -16,12 +17,16 @@ export interface SensitivityRow {
 }
 
 /**
- * Tornado sensitivity: for each factor, pin it to each of its states (keeping the
- * other factors' credences) and record the EV range. The swing tells you how much
- * your expected value hinges on that one factor. Interpretation depends on kind:
- *  - influenceable -> where to ACT
- *  - objective     -> where forecasting has the most VALUE OF INFORMATION
- *  - contingent    -> where SITUATIONAL AWARENESS matters
+ * Tornado sensitivity: for each factor, the EV range across its states, the other
+ * factors' beliefs held as they are. What "set the factor to this state" means
+ * depends on kind, because the two kinds answer different questions:
+ *  - objective     -> LEARN it: condition on the state, so everything correlated
+ *                     with the fact updates. The swing is what finding out is worth
+ *                     (value of information).
+ *  - influenceable / contingent -> MOVE it: intervene (see {@link doJoint}), so only
+ *                     what the factor causes responds. The swing is what steering
+ *                     it buys (where to act / situational awareness), on the same
+ *                     footing as the action ranking.
  */
 export function sensitivity(
   dataset: Dataset,
@@ -29,10 +34,10 @@ export function sensitivity(
   weights: ValueVector,
   evaluator: Evaluator,
   pins: Pins = {},
-  /** Optional joint (e.g. the soft-evidence reconciled joint). Forwarded to analyze,
-   *  which conditions it on each pinned state. */
+  /** The joint to read (e.g. the Bayes-net joint). Defaults to independence × couplings. */
   jointProbability?: (s: Scenario) => number,
 ): SensitivityRow[] {
+  const base = jointProbability ?? independenceJoint(dataset, credences);
   const rows: SensitivityRow[] = [];
 
   for (const factor of dataset.factors) {
@@ -44,10 +49,10 @@ export function sensitivity(
     let worstStateId = factor.states[0].id;
 
     for (const state of factor.states) {
-      const ev = analyze(dataset, credences, weights, evaluator, {
-        ...pins,
-        [factor.id]: state.id,
-      }, jointProbability).ev;
+      const ev =
+        factor.kind === 'objective'
+          ? analyze(dataset, credences, weights, evaluator, { ...pins, [factor.id]: state.id }, base).ev
+          : analyze(dataset, credences, weights, evaluator, pins, doJoint(dataset, base, factor.id, state.id)).ev;
       if (ev > evHigh) {
         evHigh = ev;
         bestStateId = state.id;

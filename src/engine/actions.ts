@@ -1,6 +1,7 @@
 import type { Action, Credences, Dataset, Evaluator, StateId, SubCredences, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
 import { deriveCredences, derivedFactorIds } from '@engine/derive';
+import { independenceJoint, shiftJoint, type Joint } from '@engine/intervene';
 import type { Pins } from '@engine/scenarios';
 
 /**
@@ -87,6 +88,22 @@ export function shiftedCredences(
     : applyAction(credences, action);
 }
 
+/**
+ * The joint after taking an action. The action's deltas (through the sub-layer when
+ * `subCredences` is supplied) say which marginals it pushes and how far; each push
+ * is applied to `baseJoint` as an intervention, so its effect flows to what the
+ * factor causes and never back to the objective facts.
+ */
+export function actionJoint(
+  dataset: Dataset,
+  baseJoint: Joint,
+  credences: Credences,
+  action: Action,
+  subCredences?: SubCredences,
+): Joint {
+  return shiftJoint(dataset, baseJoint, credences, shiftedCredences(dataset, credences, action, subCredences));
+}
+
 export interface RankedAction {
   action: Action;
   ev: number;
@@ -95,8 +112,9 @@ export interface RankedAction {
 }
 
 /**
- * Rank actions by the EV gain they produce vs. the baseline (no action).
- * Ranked by raw EV gain — no cost term yet (see design doc §9.5).
+ * Rank actions by the EV gain they produce vs. the baseline (no action), each
+ * applied as an intervention on the baseline joint. Ranked by raw EV gain — no
+ * cost term (see design doc §9.5).
  */
 export function rankActions(
   dataset: Dataset,
@@ -107,11 +125,15 @@ export function rankActions(
   /** When supplied, actions with subDeltas act through the sub-layer (and the
    *  derived parents re-derive) instead of nudging parent marginals directly. */
   subCredences?: SubCredences,
+  /** The baseline joint (e.g. the Bayes-net joint). Defaults to independence × couplings. */
+  jointProbability?: Joint,
 ): { baselineEv: number; ranked: RankedAction[] } {
-  const baselineEv = analyze(dataset, credences, weights, evaluator, pins).ev;
+  const base = jointProbability ?? independenceJoint(dataset, credences);
+  const baselineEv = analyze(dataset, credences, weights, evaluator, pins, base).ev;
   const ranked = dataset.actions
     .map((action) => {
-      const result = analyze(dataset, shiftedCredences(dataset, credences, action, subCredences), weights, evaluator, pins);
+      const joint = actionJoint(dataset, base, credences, action, subCredences);
+      const result = analyze(dataset, credences, weights, evaluator, pins, joint);
       return { action, ev: result.ev, evGain: result.ev - baselineEv, evVector: result.evVector };
     })
     .sort((a, b) => b.evGain - a.evGain);

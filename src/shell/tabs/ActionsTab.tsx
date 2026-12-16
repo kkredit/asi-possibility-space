@@ -30,7 +30,7 @@ interface Props {
   pins: Pins;
   /** Pre-computed action ranking from App (belief-model aware). */
   ranking: { baselineEv: number; ranked: RankedAction[] };
-  /** Joint factory (net mode) so the conditions tools re-rake per action/sweep. */
+  /** Joint factory (net mode): the baseline joint the conditions tools intervene on, rebuilt per swept belief. */
   makeJoint?: MakeJoint;
 }
 
@@ -38,7 +38,7 @@ interface Props {
  * Everything about ACTIONS: which lever is best at your current beliefs (the ranking),
  * and — for a chosen action — under what conditions it's the best lever / how much it
  * helps on its own. Conditions are the objective factors (the exogenous facts no action
- * moves); this uses the independence×couplings model since actions move marginals.
+ * moves); each action is scored as an intervention on the active joint.
  */
 export function ActionsTab({ credences, subCredences, weights, evaluator, pins, ranking, makeJoint }: Props) {
   const [actionId, setActionId] = useState<string>(dataset.actions[0].id);
@@ -146,7 +146,7 @@ export function ActionsTab({ credences, subCredences, weights, evaluator, pins, 
               For each setting of the <em>objective</em> factors (the exogenous facts no action can move),
               this action's conditional-mean EV gain is compared to the best alternative action (floored at
               doing nothing). "Best lever" = it beats every alternative there; the absolute view compares it
-              to doing nothing. Actions move marginal beliefs, so this uses the independence×couplings model.
+              to doing nothing. Each action is applied as an intervention on your current joint: it moves its target and whatever that target causes, and leaves the objective facts as they are.
               {Object.keys(pins).length > 0 ? ` Holding fixed the ${Object.keys(pins).length} condition(s) you pinned in Beliefs.` : ''}
             </InfoTip>
           </Typography>
@@ -202,7 +202,7 @@ export function ActionsTab({ credences, subCredences, weights, evaluator, pins, 
             <>
               Sweeps your credence in one objective factor-state from 0 to 100% and traces the{' '}
               {metric === 'gain' ? "action's absolute EV gain vs. doing nothing" : "action's mean margin over the next-best alternative"},
-              marking the break-even credence where the verdict flips. Uses the independence model.
+              marking the break-even credence where the verdict flips.
             </>
           }
         />

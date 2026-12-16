@@ -49,9 +49,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
   const sens = useMemo(() => {
     const factorRows = sensitivity(dataset, credences, sensWeights, evaluator, pins, jointProbability);
     // With the deep dive active, the subfactors join the tornado (their swing is
-    // computed by pinning each sub-state and re-deriving the parents). Note the
-    // sub-rows use the independence path — the pinned derived marginals can't be
-    // re-raked per-row without recomputing the joint 20+ times per render.
+    // computed by pinning each sub-state and re-deriving the parents).
     const subRows = subCredences
       ? subfactorSensitivity(dataset, credences, subCredences, sensWeights, evaluator, pins, makeJoint)
       : [];
@@ -245,8 +243,8 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
           info={
             <>
               Sweeps your credence in one factor-state from 0 to 100% and traces the choice's net EV,
-              marking the break-even credence where the verdict flips. This varies a marginal belief, so
-              it uses the independence model regardless of the active probability model.
+              marking the break-even credence where the verdict flips. Each point is a different belief, so
+              under the Bayes-net model the joint is re-fit to it.
             </>
           }
         />

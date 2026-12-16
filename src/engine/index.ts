@@ -4,6 +4,7 @@ export * from './evaluators';
 export * from './fit';
 export * from './analyze';
 export * from './actions';
+export * from './intervene';
 export * from './sensitivity';
 export * from './derive';
 export * from './subfactors';
