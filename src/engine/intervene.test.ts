@@ -46,7 +46,7 @@ describe('descendantsOf', () => {
     expect([...descendantsOf(dataset, 'coordination')].sort()).toEqual(
       ['alignmentInTime', 'controlDeployed', 'powerConcentration'].sort(),
     );
-    expect([...descendantsOf(dataset, 'tractability')]).toEqual(['alignmentInTime']);
+    expect([...descendantsOf(dataset, 'tractability')].sort()).toEqual(['alignmentInTime', 'controlDeployed']);
     expect(descendantsOf(dataset, 'alignmentInTime').size).toBe(0);
   });
 
@@ -132,8 +132,8 @@ describe('actions as interventions', () => {
 
   it('a coordination regime raises the odds of alignment and control', () => {
     const after = actionJoint(dataset, base, cr, action('computeGovernance'), subs, makeJoint);
-    expect(marginal(after, ['alignmentInTime']).yes).toBeGreaterThan(cr.alignmentInTime.yes + 0.005);
-    expect(marginal(after, ['controlDeployed']).yes).toBeGreaterThan(cr.controlDeployed.yes + 0.005);
+    expect(marginal(after, ['alignmentInTime']).yes).toBeGreaterThan(cr.alignmentInTime.yes + 0.002);
+    expect(marginal(after, ['controlDeployed']).yes).toBeGreaterThan(cr.controlDeployed.yes + 0.002);
   });
 
   it('a single-factor action gains λ times the tornado gap for that factor', () => {

@@ -19,123 +19,142 @@ decides whether to pursue the action.
 
 | Action | best lever in | positive gain in |
 |---|---:|---:|
-| Fund interpretability research | **53%** | 100% |
-| Compute-governance / coordination regime | **33%** | 100% |
-| Standardize AI control | **10%** | 100% |
-| Broaden frontier access (open-source / antitrust) | **4%** | 6% |
-| Fund scalable oversight | **0%** | 100% |
+| Fund evals & model organisms | **42%** | 100% |
+| Standardize AI control | **33%** | 100% |
+| Fund scalable oversight | **15%** | 100% |
+| Compute-governance / coordination regime | **7%** | 100% |
+| Broaden frontier access (open-source / antitrust) | **3%** | 6% |
+| Fund interpretability research | **0%** | 100% |
 | Fund agent foundations & guarantees | **0%** | 100% |
-| Fund evals & model organisms | **0%** | 100% |
 
 The best-lever shares sum to ~100% (one action wins each world). "Positive gain" can exceed it: several actions help a world; only one is *best*.
 
 ---
 
-## Fund interpretability research
+## Fund evals & model organisms
 
-Best lever in **53%** of objective worlds · pushes Mechanistic interpretability → Mature.
+Best lever in **42%** of objective worlds · pushes Evals & model organisms → Mature.
 
-**Verdict:** the default priority. It yields the top slot mainly when **Deceptive alignment = Faithful** (best-lever share drops to 2% there).
-
-| Crux (objective question) | answer | best-lever share | mean margin | flips? |
-|---|---|---:|---:|:---:|
-| Deceptive alignment | Deceptive | 86% | +0.002 | **yes** |
-|  | Faithful | 2% | −0.012 |  |
-| Alignment tractability (in principle) | Easy | 42% | −0.002 | **yes** |
-|  | Hard | 55% | −0.001 |  |
-|  | Near-impossible | 59% | −0.013 |  |
-| Offense/defense balance at ASI scale | Offense-dominant | 52% | −0.003 | no |
-|  | Balanced | 54% | −0.005 |  |
-|  | Defense-dominant | 57% | −0.007 |  |
-
-**Most favorable conditions:** Deceptive alignment = Deceptive (+0.002).
-**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.013); Deceptive alignment = Faithful (−0.012); Offense/defense balance at ASI scale = Defense-dominant (−0.007).
-
----
-
-## Compute-governance / coordination regime
-
-Best lever in **33%** of objective worlds · pushes Coordination regime → Regime.
-
-**Verdict:** a *conditional* priority: pursue it when **Alignment tractability (in principle) = Easy** (best-lever share 50%); otherwise a lower priority.
+**Verdict:** a *conditional* priority: pursue it when **Alignment tractability (in principle) = Easy** (best-lever share 0%); otherwise a lower priority.
 
 | Crux (objective question) | answer | best-lever share | mean margin | flips? |
 |---|---|---:|---:|:---:|
-| Alignment tractability (in principle) | Easy | 50% | −0.001 | **yes** |
-|  | Hard | 37% | −0.003 |  |
-|  | Near-impossible | 3% | −0.014 |  |
-| Takeoff speed | Fast | 26% | −0.011 | **yes** |
-|  | Medium | 30% | −0.003 |  |
-|  | Slow | 50% | −0.000 |  |
-| Offense/defense balance at ASI scale | Offense-dominant | 37% | −0.003 | no |
-|  | Balanced | 33% | −0.007 |  |
-|  | Defense-dominant | 8% | −0.010 |  |
+| Alignment tractability (in principle) | Easy | 0% | −0.003 | **yes** |
+|  | Hard | 57% | −0.003 |  |
+|  | Near-impossible | 57% | −0.043 |  |
+| Deceptive alignment | Deceptive | 70% | −0.000 | **yes** |
+|  | Faithful | 0% | −0.028 |  |
+| Offense/defense balance at ASI scale | Offense-dominant | 42% | −0.009 | no |
+|  | Balanced | 42% | −0.015 |  |
+|  | Defense-dominant | 42% | −0.020 |  |
 
-**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.014); Takeoff speed = Fast (−0.011); Offense/defense balance at ASI scale = Defense-dominant (−0.010).
+**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.043); Deceptive alignment = Faithful (−0.028); Offense/defense balance at ASI scale = Defense-dominant (−0.020).
 
 ---
 
 ## Standardize AI control
 
-Best lever in **10%** of objective worlds · pushes Control solved & deployed → Yes.
+Best lever in **33%** of objective worlds · pushes Control solved & deployed → Yes.
 
-**Verdict:** a *conditional* priority: pursue it when **Deceptive alignment = Faithful** (best-lever share 25%); otherwise a lower priority.
-
-| Crux (objective question) | answer | best-lever share | mean margin | flips? |
-|---|---|---:|---:|:---:|
-| Deceptive alignment | Deceptive | 0% | −0.024 | no |
-|  | Faithful | 25% | +0.003 |  |
-| Alignment tractability (in principle) | Easy | 4% | −0.013 | no |
-|  | Hard | 4% | −0.020 |  |
-|  | Near-impossible | 35% | +0.006 |  |
-| Orthogonality Thesis | Holds | 11% | −0.013 | no |
-|  | Fails | 3% | −0.003 |  |
-
-**Most favorable conditions:** Alignment tractability (in principle) = Near-impossible (+0.006); Deceptive alignment = Faithful (+0.003).
-**Least favorable:** Deceptive alignment = Deceptive (−0.024); Alignment tractability (in principle) = Hard (−0.020); Takeoff speed = Fast (−0.014).
-
----
-
-## Broaden frontier access (open-source / antitrust)
-
-Best lever in **4%** of objective worlds · pushes Power concentration → Diffuse.
-
-**Verdict:** a *conditional* priority: pursue it when **Orthogonality Thesis = Fails** (best-lever share 74%); otherwise a lower priority.
+**Verdict:** a *conditional* priority: pursue it when **Alignment tractability (in principle) = Near-impossible** (best-lever share 43%); otherwise a lower priority.
 
 | Crux (objective question) | answer | best-lever share | mean margin | flips? |
 |---|---|---:|---:|:---:|
-| Orthogonality Thesis | Holds | 0% | −0.056 | **yes** |
-|  | Fails | 74% | +0.001 |  |
-| Takeoff speed | Fast | 4% | −0.076 | no |
-|  | Medium | 4% | −0.051 |  |
-|  | Slow | 3% | −0.035 |  |
-| Offense/defense balance at ASI scale | Offense-dominant | 5% | −0.058 | no |
-|  | Balanced | 0% | −0.043 |  |
-|  | Defense-dominant | 5% | −0.033 |  |
+| Alignment tractability (in principle) | Easy | 14% | −0.010 | no |
+|  | Hard | 38% | −0.011 |  |
+|  | Near-impossible | 43% | +0.036 |  |
+| Deceptive alignment | Deceptive | 2% | −0.017 | **yes** |
+|  | Faithful | 80% | +0.022 |  |
+| Offense/defense balance at ASI scale | Offense-dominant | 30% | −0.003 | no |
+|  | Balanced | 40% | +0.001 |  |
+|  | Defense-dominant | 39% | +0.005 |  |
 
-**Most favorable conditions:** Orthogonality Thesis = Fails (+0.001).
-**Least favorable:** Takeoff speed = Fast (−0.076); Offense/defense balance at ASI scale = Offense-dominant (−0.058); Alignment tractability (in principle) = Hard (−0.058).
+**Most favorable conditions:** Alignment tractability (in principle) = Near-impossible (+0.036); Deceptive alignment = Faithful (+0.022); Offense/defense balance at ASI scale = Defense-dominant (+0.005).
+**Least favorable:** Deceptive alignment = Deceptive (−0.017); Alignment tractability (in principle) = Hard (−0.011); Alignment tractability (in principle) = Easy (−0.010).
 
 ---
 
 ## Fund scalable oversight
 
-Best lever in **0%** of objective worlds · pushes Scalable oversight → Mature.
+Best lever in **15%** of objective worlds · pushes Scalable oversight → Mature.
+
+**Verdict:** a *conditional* priority: pursue it when **Alignment tractability (in principle) = Easy** (best-lever share 58%); otherwise a lower priority.
+
+| Crux (objective question) | answer | best-lever share | mean margin | flips? |
+|---|---|---:|---:|:---:|
+| Alignment tractability (in principle) | Easy | 58% | +0.001 | **yes** |
+|  | Hard | 0% | −0.002 |  |
+|  | Near-impossible | 0% | −0.040 |  |
+| Deceptive alignment | Deceptive | 25% | −0.000 | no |
+|  | Faithful | 1% | −0.022 |  |
+| Offense/defense balance at ASI scale | Offense-dominant | 15% | −0.007 | no |
+|  | Balanced | 15% | −0.013 |  |
+|  | Defense-dominant | 15% | −0.018 |  |
+
+**Most favorable conditions:** Alignment tractability (in principle) = Easy (+0.001).
+**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.040); Deceptive alignment = Faithful (−0.022); Offense/defense balance at ASI scale = Defense-dominant (−0.018).
+
+---
+
+## Compute-governance / coordination regime
+
+Best lever in **7%** of objective worlds · pushes Coordination regime → Regime.
+
+**Verdict:** a *conditional* priority: pursue it when **Alignment tractability (in principle) = Easy** (best-lever share 24%); otherwise a lower priority.
+
+| Crux (objective question) | answer | best-lever share | mean margin | flips? |
+|---|---|---:|---:|:---:|
+| Alignment tractability (in principle) | Easy | 24% | −0.006 | no |
+|  | Hard | 1% | −0.010 |  |
+|  | Near-impossible | 0% | −0.044 |  |
+| Orthogonality Thesis | Holds | 7% | −0.017 | no |
+|  | Fails | 4% | −0.004 |  |
+| Deceptive alignment | Deceptive | 0% | −0.011 | no |
+|  | Faithful | 16% | −0.024 |  |
+
+**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.044); Offense/defense balance at ASI scale = Defense-dominant (−0.026); Deceptive alignment = Faithful (−0.024).
+
+---
+
+## Broaden frontier access (open-source / antitrust)
+
+Best lever in **3%** of objective worlds · pushes Power concentration → Diffuse.
+
+**Verdict:** a *conditional* priority: pursue it when **Orthogonality Thesis = Fails** (best-lever share 64%); otherwise a lower priority.
+
+| Crux (objective question) | answer | best-lever share | mean margin | flips? |
+|---|---|---:|---:|:---:|
+| Orthogonality Thesis | Holds | 0% | −0.041 | **yes** |
+|  | Fails | 64% | −0.001 |  |
+| Takeoff speed | Fast | 3% | −0.056 | no |
+|  | Medium | 3% | −0.038 |  |
+|  | Slow | 3% | −0.027 |  |
+| Alignment tractability (in principle) | Easy | 4% | −0.032 | no |
+|  | Hard | 4% | −0.038 |  |
+|  | Near-impossible | 0% | −0.053 |  |
+
+**Least favorable:** Takeoff speed = Fast (−0.056); Alignment tractability (in principle) = Near-impossible (−0.053); Deceptive alignment = Faithful (−0.049).
+
+---
+
+## Fund interpretability research
+
+Best lever in **0%** of objective worlds · pushes Mechanistic interpretability → Mature.
 
 **Verdict:** never the single best lever in this model; another action always beats it. (Its gain may still be positive; it just never tops the field.)
 
 | Crux (objective question) | answer | best-lever share | mean margin | flips? |
 |---|---|---:|---:|:---:|
-| Alignment tractability (in principle) | Easy | 0% | −0.004 | no |
-|  | Hard | 0% | −0.006 |  |
-|  | Near-impossible | 0% | −0.017 |  |
+| Alignment tractability (in principle) | Easy | 0% | −0.003 | no |
+|  | Hard | 0% | −0.005 |  |
+|  | Near-impossible | 0% | −0.040 |  |
 | Deceptive alignment | Deceptive | 0% | −0.004 | no |
-|  | Faithful | 0% | −0.013 |  |
-| Takeoff speed | Fast | 0% | −0.011 | no |
-|  | Medium | 0% | −0.007 |  |
-|  | Slow | 0% | −0.005 |  |
+|  | Faithful | 0% | −0.023 |  |
+| Offense/defense balance at ASI scale | Offense-dominant | 0% | −0.009 | no |
+|  | Balanced | 0% | −0.015 |  |
+|  | Defense-dominant | 0% | −0.020 |  |
 
-**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.017); Deceptive alignment = Faithful (−0.013); Offense/defense balance at ASI scale = Defense-dominant (−0.011).
+**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.040); Deceptive alignment = Faithful (−0.023); Offense/defense balance at ASI scale = Defense-dominant (−0.020).
 
 ---
 
@@ -147,38 +166,17 @@ Best lever in **0%** of objective worlds · pushes Agent foundations & guarantee
 
 | Crux (objective question) | answer | best-lever share | mean margin | flips? |
 |---|---|---:|---:|:---:|
-| Takeoff speed | Fast | 0% | −0.022 | no |
-|  | Medium | 0% | −0.015 |  |
-|  | Slow | 0% | −0.010 |  |
-| Orthogonality Thesis | Holds | 0% | −0.016 | no |
-|  | Fails | 0% | −0.007 |  |
-| Offense/defense balance at ASI scale | Offense-dominant | 0% | −0.014 | no |
-|  | Balanced | 0% | −0.017 |  |
-|  | Defense-dominant | 0% | −0.019 |  |
+| Alignment tractability (in principle) | Easy | 0% | −0.011 | no |
+|  | Hard | 0% | −0.014 |  |
+|  | Near-impossible | 0% | −0.045 |  |
+| Orthogonality Thesis | Holds | 0% | −0.020 | no |
+|  | Fails | 0% | −0.005 |  |
+| Takeoff speed | Fast | 0% | −0.027 | no |
+|  | Medium | 0% | −0.019 |  |
+|  | Slow | 0% | −0.014 |  |
 
-**Least favorable:** Takeoff speed = Fast (−0.022); Offense/defense balance at ASI scale = Defense-dominant (−0.019); Alignment tractability (in principle) = Near-impossible (−0.019).
-
----
-
-## Fund evals & model organisms
-
-Best lever in **0%** of objective worlds · pushes Evals & model organisms → Mature.
-
-**Verdict:** never the single best lever in this model; another action always beats it. (Its gain may still be positive; it just never tops the field.)
-
-| Crux (objective question) | answer | best-lever share | mean margin | flips? |
-|---|---|---:|---:|:---:|
-| Deceptive alignment | Deceptive | 0% | −0.004 | no |
-|  | Faithful | 0% | −0.021 |  |
-| Alignment tractability (in principle) | Easy | 0% | −0.007 | no |
-|  | Hard | 0% | −0.008 |  |
-|  | Near-impossible | 0% | −0.021 |  |
-| Takeoff speed | Fast | 0% | −0.015 | no |
-|  | Medium | 0% | −0.010 |  |
-|  | Slow | 0% | −0.007 |  |
-
-**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.021); Deceptive alignment = Faithful (−0.021); Takeoff speed = Fast (−0.015).
+**Least favorable:** Alignment tractability (in principle) = Near-impossible (−0.045); Offense/defense balance at ASI scale = Defense-dominant (−0.029); Deceptive alignment = Faithful (−0.027).
 
 ---
 
-*Model outputs, not predictions. Fund scalable oversight, Fund agent foundations & guarantees, Fund evals & model organisms never top an objective world: in each one, some other action buys more. Conditioning here is on objective factors only; the app's conditions view can also condition on factors an action doesn't itself move.*
+*Model outputs, not predictions. Fund interpretability research, Fund agent foundations & guarantees never top an objective world: in each one, some other action buys more. Conditioning here is on objective factors only; the app's conditions view can also condition on factors an action doesn't itself move.*

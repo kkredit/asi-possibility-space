@@ -315,9 +315,10 @@ not a claim they're immutable.
 8. **Coordination → power concentration** — a governance regime is modeled as *concentrating*
    the (governable) frontier; flip the coordination modifier on power concentration's rule
    (`src/model/causal.ts`) to model governance-as-openness instead.
-9. **Actions are interventions with equal push.** Every action closes a quarter of the
-   remaining gap on its target, so the ranking compares what a like-sized push buys on each
-   lever, and a push reaches only what its target causes.
+9. **Actions are interventions with per-action push.** Each action closes a stated share
+   of the remaining gap on its target (0.10 to 0.30), a judgement of how readily that lever
+   yields to effort. A uniform push favoured whichever research area started least mature.
+   A push reaches only what its target causes.
 
 ---
 

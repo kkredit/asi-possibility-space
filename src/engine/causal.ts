@@ -5,9 +5,12 @@ import { enumerateScenarios } from '@engine/scenarios';
 export type Joint = (s: Scenario) => number;
 
 /**
- * Base-rate overrides. A tilt reweights a child's rule state by state (then
- * renormalizes each conditional), shifting the child's level while keeping how it
- * responds to its causes. For a binary child that is one odds multiplier.
+ * Overrides of a child's level, as per-state weights on its rule.
+ *  - An odds child's tilt is a base-rate shift (one odds multiplier): its level
+ *    moves and it still responds to its causes.
+ *  - A table child's tilt is evidence about its level: the sub-beliefs that would
+ *    explain that level become more likely, and everything else that reads those
+ *    sub-beliefs moves with them.
  */
 export type Tilts = Partial<Record<FactorId, Record<StateId, number>>>;
 
@@ -245,17 +248,16 @@ export function causalJoint(dataset: Dataset, credences: Credences, subCredences
   const nOdds = block.oddsRules.length;
   const outcomes = 1 << nOdds;
 
-  // Tilted, renormalized conditional rows of each table child.
+  // A table child's tilt is evidence about its level: rows are reweighted without
+  // renormalizing, so the sub-beliefs that explain the level gain weight with it.
+  let evidence = false;
   const rowProbs = block.tableRules.map((rule, r) => {
     const tilt = tilts[rule.factor];
     if (!tilt) return block.rowProbs[r];
+    evidence = true;
     const states = block.keyStates[block.nInputs + r];
     const out = Float64Array.from(block.rowProbs[r]);
-    for (let row = 0; row < out.length; row += states.length) {
-      let z = 0;
-      for (let s = 0; s < states.length; s++) z += out[row + s] *= tilt[states[s]] ?? 1;
-      if (z > 0) for (let s = 0; s < states.length; s++) out[row + s] /= z;
-    }
+    for (let i = 0; i < out.length; i++) out[i] *= tilt[states[i % states.length]] ?? 1;
     return out;
   });
   const tableStates = block.tableRules.map((_, r) => block.keyStates[block.nInputs + r].length);
@@ -264,10 +266,23 @@ export function causalJoint(dataset: Dataset, credences: Credences, subCredences
     return tilt ? (tilt[r.yesState] ?? 1) / (tilt[r.noState] ?? 1) : 1;
   });
 
-  const table = new Float64Array(block.keyCount * outcomes);
-  for (let leaf = 0; leaf < block.leafKey.length; leaf++) {
+  const leafWeight = (leaf: number) => {
     let w = block.leafBase[leaf];
     for (let r = 0; r < nTables; r++) w *= rowProbs[r][block.leafRow[r][leaf] * tableStates[r] + block.leafState[r][leaf]];
+    return w;
+  };
+  // Every gate-input combination carries the same evidence mass.
+  let norm = 1;
+  if (evidence) {
+    let total = 0;
+    for (let leaf = 0; leaf < block.leafKey.length; leaf++) total += leafWeight(leaf);
+    let inputCombos = 1;
+    for (let i = 0; i < block.nInputs; i++) inputCombos *= block.keyStates[i].length;
+    norm = total > 0 ? inputCombos / total : 1;
+  }
+  const table = new Float64Array(block.keyCount * outcomes);
+  for (let leaf = 0; leaf < block.leafKey.length; leaf++) {
+    const w = leafWeight(leaf) * norm;
     if (w === 0) continue;
     for (let c = 0; c < block.modCount; c++) {
       const at = (block.leafKey[leaf] + c * block.modStride) * outcomes;

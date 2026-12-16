@@ -848,11 +848,24 @@ const cachedOutcomes: CachedCell[] = preDeception
 // off-limits by construction. Deltas are content-typed: a towardState that doesn't
 // belong to its factor is a compile error.
 //
-// Every action carries the SAME push strength on its target (ACTION_PUSH: it closes
-// a quarter of the remaining gap), so the ranking compares what a like-sized push is
-// worth on each lever rather than how large an effect each action was assumed to
-// have. There is no cost term: read the ranking as leverage per unit of push.
-const ACTION_PUSH = 0.25;
+// An action's `magnitude` is the share of the remaining gap one comparable unit of
+// effort closes on its target (p → p + m·(1 − p)). The sizes are judgement calls about
+// how readily each lever yields to effort; there is no cost term.
+const PUSH = {
+  // Known techniques; an adoption problem that money and mandates can buy.
+  standardizeControl: 0.3,
+  // Empirical work with fast feedback and room to absorb people.
+  fundOversight: 0.2,
+  fundEvals: 0.2,
+  // The best-funded area, so the marginal unit buys less.
+  fundInterp: 0.15,
+  // A policy lever with strong commercial opposition.
+  openFrontier: 0.15,
+  // Few people can do it, and money converts to progress slowly.
+  fundTheory: 0.1,
+  // Needs many states to agree; one actor's share is small.
+  computeGovernance: 0.1,
+};
 type KnownActionDelta = {
   [F in KnownFactorId]: Omit<ActionDelta, 'factor' | 'towardState'> & { factor: F; towardState: StateOf<F> };
 }[KnownFactorId];
@@ -870,7 +883,7 @@ const actions: KnownAction[] = [
     description:
       'Push mechanistic interpretability toward maturity: feature dictionaries, audits, internals-based deception detection. Pays off in worlds where cognition is legible.',
     deltas: [],
-    subDeltas: [{ subfactor: 'interpResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
+    subDeltas: [{ subfactor: 'interpResearch', towardState: 'mature', magnitude: PUSH.fundInterp }],
   },
   {
     id: 'fundOversight',
@@ -878,7 +891,7 @@ const actions: KnownAction[] = [
     description:
       'Push debate, weak-to-strong and process supervision toward production use. Pays off in worlds where weaker judges can hold stronger systems.',
     deltas: [],
-    subDeltas: [{ subfactor: 'oversightResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
+    subDeltas: [{ subfactor: 'oversightResearch', towardState: 'mature', magnitude: PUSH.fundOversight }],
   },
   {
     id: 'fundTheory',
@@ -886,7 +899,7 @@ const actions: KnownAction[] = [
     description:
       'Push formal alignment theory: corrigibility, ELK, provable safety. Matters most exactly in the worlds where empirical iteration fails.',
     deltas: [],
-    subDeltas: [{ subfactor: 'theoryResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
+    subDeltas: [{ subfactor: 'theoryResearch', towardState: 'mature', magnitude: PUSH.fundTheory }],
   },
   {
     id: 'fundEvals',
@@ -894,28 +907,28 @@ const actions: KnownAction[] = [
     description:
       'Push the science of catching misalignment: dangerous-capability evals, model organisms, deception detection. The tripwire everything else consumes; pays off most where deception is the default.',
     deltas: [],
-    subDeltas: [{ subfactor: 'evalsResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
+    subDeltas: [{ subfactor: 'evalsResearch', towardState: 'mature', magnitude: PUSH.fundEvals }],
   },
   {
     id: 'standardizeControl',
     label: 'Standardize AI control',
     description:
       'Develop and mandate control/monitoring techniques across frontier deployments. Defensive acceleration (d/acc) lands here too: offense/defense balance is an objective fact no action moves, so building defensive technology shows up as realized control.',
-    deltas: [{ factor: 'controlDeployed', towardState: 'yes', magnitude: ACTION_PUSH }],
+    deltas: [{ factor: 'controlDeployed', towardState: 'yes', magnitude: PUSH.standardizeControl }],
   },
   {
     id: 'computeGovernance',
     label: 'Compute-governance / coordination regime',
     description:
       'International coordination on frontier compute. Pushes toward a coordination regime, which buys time for alignment and control and tilts toward a more concentrated, governable frontier (all three follow from the regime through the causal model).',
-    deltas: [{ factor: 'coordination', towardState: 'regime', magnitude: ACTION_PUSH }],
+    deltas: [{ factor: 'coordination', towardState: 'regime', magnitude: PUSH.computeGovernance }],
   },
   {
     id: 'openFrontier',
     label: 'Broaden frontier access (open-source / antitrust)',
     description:
       'Open weights, antitrust, and broad compute access push capability toward a diffuse, many-hands frontier, trading the governability of a concentrated frontier for distributed agency and resistance to lock-in. The opposite lever, concentrating the governable frontier, rides along with a coordination regime (see compute-governance).',
-    deltas: [{ factor: 'powerConcentration', towardState: 'diffuse', magnitude: ACTION_PUSH }],
+    deltas: [{ factor: 'powerConcentration', towardState: 'diffuse', magnitude: PUSH.openFrontier }],
   },
 ];
 

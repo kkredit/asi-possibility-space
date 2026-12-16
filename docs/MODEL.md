@@ -161,8 +161,8 @@ The implemented graph:
 
   objective sub-beliefs ──difficulty CPT──► tractability ──────────┐
   research areas × their gates ───────────────────────────────────┼──► alignmentInTime
-  takeoff, coordination, deception ───────────────────────────────┘
-  takeoff, coordination ──► controlDeployed
+  takeoff, coordination, deception, orthogonality ────────────────┘
+  takeoff, coordination, tractability ──► controlDeployed
   takeoff, coordination ──► powerConcentration
 ```
 
@@ -170,24 +170,29 @@ The implemented graph:
   odds, a slow one raises them), gated by difficulty (tractability) and by which
   research bets mature against which open gates (§6). A coordination regime buys
   time. A deceptive default has to be beaten, so it cuts the odds of a *genuine*
-  solve; `alignmentInTime = yes` means the fielded ASI is genuinely aligned.
+  solve; `alignmentInTime = yes` means the fielded ASI is genuinely aligned. If
+  orthogonality fails, capability tends to bring good values with it, so the odds
+  rise (×3).
 - **Control deployed** takes calendar time to stand up (takeoff) and a regime
-  mandates and accelerates it. It is deliberately not caused by deception: control
+  mandates and accelerates it. It shares alignment's technical difficulty, less
+  steeply (tractability): the presets' stated control tracks their stated alignment
+  closely, and adding this cause halves the rule's error against them (mean 0.15 →
+  0.08). It is deliberately not caused by deception: control
   is designed for untrusted systems, so deception does not make *deploying* it less
   likely. It voids its *effectiveness*, which the value surface prices in (a
   deceptive control world takes its doom sibling's value).
 - **Power concentration** follows a fast takeoff (a decisive first-mover advantage)
   and, more weakly, a coordination regime (it concentrates the governable frontier).
-- **Orthogonality, offense/defense and takeover severity** have no children. They
-  act only through the value surface.
+- **Offense/defense and takeover severity** have no children. They act only
+  through the value surface.
 
 Each `gatedOdds` rule is `odds(yes) = baseOdds × ∏ research terms × ∏ modifiers`,
 evaluated per world; tractability's rule is a table. The multipliers are fixed
 content; alignment's `baseOdds` was fitted to the presets' stated views with every
 multiplier held fixed. At the default beliefs the model computes tractability
 ≈ {easy .26, hard .54, near-impossible .20}, alignment in time ≈ .67, control
-≈ .56 and concentrated power ≈ .51; the headline EV is **+0.225** and p(doom)
-**23.0%**. [`causal.test.ts`](../src/engine/causal.test.ts) checks that the rules
+≈ .63 and concentrated power ≈ .51; the headline EV is **+0.220** and p(doom)
+**23.8%**. [`causal.test.ts`](../src/engine/causal.test.ts) checks that the rules
 form a DAG in order, that the joint is a distribution whose roots carry their
 credences, and that children respond to their causes.
 
@@ -200,10 +205,12 @@ top, arrows from cause to effect, each node's rationale on hover.
 ## 5. Sliders, overrides, pins, actions and the tornado
 
 **Sliders.** A root's slider is its prior. A computed factor's slider shows the
-marginal its rule gives. Dragging it sets a **tilt**: a base-rate override that
-reweights the rule's states (for a binary child, one odds multiplier) until the
-marginal lands where you put it (`solveTilt`). The factor keeps responding to its
-causes, so a later change to takeoff still moves an overridden alignment-in-time.
+marginal its rule gives. Dragging it sets a **tilt** (`solveTilt`) that lands the
+marginal where you put it. For the binary children the tilt is a base-rate override,
+one odds multiplier: the factor keeps responding to its causes, so a later change to
+takeoff still moves an overridden alignment-in-time. For tractability the tilt is
+evidence about the level: the deep-dive beliefs that would explain it become more
+likely, so the research gates that read those beliefs move with it.
 "Use computed" drops the override. Presets and `#beliefs=` links load their stated
 computed factors as overrides (`statedWorld`, `sharedWorld`); unstated ones are
 left to the model.
@@ -225,8 +232,10 @@ intervention* ([`intervene.ts`](../src/engine/intervene.ts)): the mixture
 `(1 − λ)·P + λ·Σ_x e(x)·P_do(x)` with the smallest `λ` that produces the shift, where
 `P_do(x)` keeps the factor's non-descendants as they were and lets its descendants
 respond. For the usual push (one state up, the others scaled down) this is "with
-chance `λ = m / (1 − p)` the push succeeds and forces the target state". Every action
-has the same push strength, closing a quarter of the remaining gap. The research
+chance `λ = m / (1 − p)` the push succeeds and forces the target state". Each action
+has its own push strength, the share of the remaining gap one comparable unit of
+effort closes (`PUSH` in `dataset.ts`, 0.10 to 0.30, with the reasoning beside each).
+The research
 bets push sub-beliefs instead, which flow through the rules. No action targets an
 objective factor, and no action target has an objective descendant, so actions
 never move the facts.

@@ -201,9 +201,10 @@ joint): `baselineWorld` for the defaults, `statedWorld` for a preset or shared l
 `revisable` give the joint for hypothetical beliefs, which the threshold sweeps and
 the research actions use.
 
-A **tilt** is a base-rate override on a child: when the user drags a computed
-factor's slider, `solveTilt` reweights its rule so the marginal lands there, and the
-factor still responds to its causes. Presets and `#beliefs=` links load their stated
+A **tilt** is an override on a child: when the user drags a computed factor's slider,
+`solveTilt` reweights its rule so the marginal lands there. For an odds child it is a
+base-rate shift and the factor still responds to its causes; for a table child
+(tractability) it is evidence, so the sub-beliefs that explain the level shift with it. Presets and `#beliefs=` links load their stated
 computed factors as tilts. To change the model's dependencies, edit the multipliers
 and `baseOdds` in `causal.ts` (or the gated odds in `alignment.ts`) and keep
 `causalModel.notes` in step; the Beliefs panel's "How these factors connect" dialog
@@ -214,9 +215,9 @@ respond to their causes, and the tilts. See docs/MODEL.md §4.
 ### Actions
 
 `actions` (in `dataset.ts`, `Action` shape in `types.ts`) push probability mass
-toward a target state. Every action has the same push strength (`ACTION_PUSH`, a
-`magnitude` of 0.25: it closes a quarter of the remaining gap, `p → p + 0.25·(1 − p)`),
-so the ranking compares what a like-sized push buys on each lever.
+toward a target state. Each action's `magnitude` is the share of the remaining gap it
+closes (`p → p + m·(1 − p)`), set per action in `PUSH` with its reasoning: how readily
+that lever yields to a comparable unit of effort.
 
 - **`deltas`** push factors. **They may target influenceable and contingent
   factors, never objective ones**, since those are timeless facts, not features of
