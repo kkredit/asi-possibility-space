@@ -90,7 +90,7 @@ export interface ConditionalContrast {
  * its probability mass and the scalar value the world takes under the toward state
  * (a) and the baseline state (b). The contrast is computed *interventionally*:
  * a and b come from the SAME rest configuration, so the comparison is apples-to-
- * apples and never smuggles in a coupling-driven shift in the other factors' beliefs.
+ * apples and never smuggles in a shift in the other factors' beliefs.
  */
 interface RestGroup {
   rest: Record<FactorId, StateId>;
@@ -325,9 +325,9 @@ export interface BeliefThreshold {
  * other states) and trace the contrast's net delta, locating the break-even
  * credence(s) where the verdict flips — "favorable as long as P(X) exceeds Y%".
  *
- * Under independence it sweeps a *marginal credence* directly. Under the Bayes-net
- * model (pass `makeJoint`) each swept marginal is re-raked, so sweeping X also moves
- * its correlated factors — exactly the soft-evidence behavior of dragging the slider.
+ * Each point is a revised belief (see `reviseJoint`): sweeping a root moves the
+ * factors it causes, exactly as dragging its slider does; sweeping a computed
+ * factor shifts its base rate.
  * Choosing the decision factor itself as the sweep target is meaningless (it's
  * integrated out of the contrast) — pick another factor.
  */
@@ -341,8 +341,7 @@ export function beliefThreshold(
   sweepState: StateId,
   given: Pins = {},
   makeJoint?: MakeJoint,
-  // Net mode re-rakes per point, so use a coarser sweep to stay responsive.
-  steps = makeJoint ? 26 : 51,
+  steps = 51,
 ): BeliefThreshold {
   const dist = credences[sweepFactor] ?? {};
   const currentP = dist[sweepState] ?? 0;
@@ -411,12 +410,9 @@ export function contrastGrid(
 // objective-world we compute the action's conditional-mean EV gain and compare it to
 // the best alternative action (floored at doing nothing, gain 0): the *margin*. A
 // positive margin means "this is the action to pursue here."
-//
-// Because actions move marginal credences, this uses the independence×couplings model
-// (no joint override) — same rationale as `beliefThreshold`.
 // ===========================================================================
 
-/** Conditional-mean scalar EV over the free factors given `pins` (net joint when supplied). */
+/** Conditional-mean scalar EV over the free factors given `pins`. */
 function condMeanEV(
   dataset: Dataset,
   credences: Credences,
@@ -671,8 +667,7 @@ export function actionBeliefThreshold(
   subCredences?: SubCredences,
   makeJoint?: MakeJoint,
 ): BeliefThreshold {
-  // Net mode re-rakes base + every action per point, so use a coarser sweep.
-  const steps = makeJoint ? 12 : 20;
+  const steps = 20;
   const dist = credences[sweepFactor] ?? {};
   const points: ThresholdPoint[] = [];
   for (let i = 0; i <= steps; i++) {

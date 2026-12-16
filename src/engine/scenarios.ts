@@ -1,4 +1,4 @@
-import type { Credences, Factor, FactorId, Scenario, StateId } from '@model/types';
+import type { Factor, FactorId, Scenario, StateId } from '@model/types';
 
 /** Stable, order-independent key for a scenario (factors sorted by id).
  *  Memoized per scenario object — enumerations are shared (see below), so in the
@@ -54,16 +54,4 @@ export function enumerateScenarios(factors: Factor[], pins: Pins = {}): Scenario
   }
   byPins.set(pinsKey, scenarios);
   return scenarios;
-}
-
-/**
- * Probability of a scenario under the independence assumption: the product of
- * each factor's credence for its assigned state.
- */
-export function scenarioProbability(scenario: Scenario, credences: Credences): number {
-  let p = 1;
-  for (const fid of Object.keys(scenario)) {
-    p *= credences[fid]?.[scenario[fid]] ?? 0;
-  }
-  return p;
 }

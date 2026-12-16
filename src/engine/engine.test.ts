@@ -14,7 +14,6 @@ import {
   linearEvaluator,
   rankActions,
   scalarize,
-  scenarioProbability,
   scenarioKey,
   sensitivity,
 } from '@engine/index';
@@ -90,23 +89,6 @@ describe('scenario enumeration', () => {
 });
 
 describe('probability model', () => {
-  it('multiplies independent credences', () => {
-    const scenario = {
-      orthogonality: 'holds',
-      tractability: 'hard',
-      offenseDefense: 'offense',
-      powerConcentration: 'diffuse',
-      alignmentInTime: 'no',
-      controlDeployed: 'yes',
-    };
-    // orth holds · tract hard · offense · power diffuse · align no · control yes
-    const b = cr;
-    const expected =
-      b.orthogonality.holds * b.tractability.hard * b.offenseDefense.offense *
-      b.powerConcentration.diffuse * b.alignmentInTime.no * b.controlDeployed.yes;
-    expect(scenarioProbability(scenario, cr)).toBeCloseTo(expected, 10);
-  });
-
   it('total probability over all scenarios is 1', () => {
     const { totalProbability } = analyze(
       dataset,

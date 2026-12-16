@@ -1,4 +1,4 @@
-import type { Derivation, FactorState, Subfactor } from './types';
+import type { CausalRule, FactorState, Subfactor } from './types';
 import {
   SUBFACTOR_IDS,
   SUBFACTOR_STATES,
@@ -154,7 +154,7 @@ function buildSubfactor<S extends KnownSubfactorId>(id: S): Subfactor {
 export const alignmentSubfactors: Subfactor[] = SUBFACTOR_IDS.map((id) => buildSubfactor(id));
 
 // ============================================================================
-//  DERIVATION 1 — tractability from the four objective subfactors.
+//  RULE 1 — tractability from the four objective subfactors.
 // ----------------------------------------------------------------------------
 // Each sub-state contributes difficulty points; the total maps to a distribution
 // over {easy, hard, nearImpossible} via authored bands. Generated per-combo (36
@@ -202,11 +202,11 @@ function buildTractabilityCpt(): Record<TractabilityCptKey, Record<StateOf<'trac
 }
 
 // ============================================================================
-//  DERIVATION 2 — alignment-in-time from the research areas, gated.
+//  RULE 2 (the deep-dive part) — alignment-in-time from the research areas, gated.
 // ----------------------------------------------------------------------------
-// P(solved in time) = E[ σ(baseOdds × ∏ multiplier(area maturity, gate state)) ],
-// the expectation over the joint of the sub-beliefs (engine/derive.ts).
-// The multipliers encode the design's backbone: a research bet pays off ONLY in
+// Each research area multiplies the odds of solving alignment in time by a factor
+// that depends on its maturity AND its gate's state. causal.ts combines these terms
+// with the rest of that factor's causes. The multipliers encode the design's backbone: a research bet pays off ONLY in
 // worlds where its objective gate is open. Mature research against a closed gate
 // is ≈ neutral (or mildly negative: false confidence); nascent research with an
 // open gate is value left on the table.
@@ -234,43 +234,29 @@ const evalsMult: Mults<'evalsResearch', StateOf<'deception'>> = {
   'nascent|deceptive': 0.5, 'nascent|faithful': 0.95,
 };
 
-export const alignmentDerivations: Derivation[] = [
-  {
-    kind: 'cpt',
-    factor: 'tractability',
-    parents: ['interpLegibility', 'valueSpec', 'corrigibility', 'oversightScaling'],
-    cpt: buildTractabilityCpt(),
-  },
-  {
-    kind: 'gatedOdds',
-    factor: 'alignmentInTime',
-    yesState: 'yes',
-    noState: 'no',
-    // Calibrated so the baseline sub-credences below derive P(yes) ≈ 0.65, the
-    // baseline slider value.
-    baseOdds: 3.45,
-    terms: [
-      { area: 'interpResearch', gate: 'interpLegibility', multipliers: interpMult },
-      { area: 'oversightResearch', gate: 'oversightScaling', multipliers: oversightMult },
-      { area: 'theoryResearch', gate: 'corrigibility', multipliers: theoryMult },
-      { area: 'evalsResearch', gate: 'deception', gateIsFactor: true, multipliers: evalsMult },
-    ],
-    // Difficulty feeds the race directly: the odds of GENUINELY landing alignment in
-    // time collapse if the problem itself is near-impossible. Tractability is derived
-    // by the CPT above (derivations run in order), so a doomer's sub-beliefs flow
-    // through difficulty into the in-time odds — matching how stated "solved in time"
-    // credences already price in difficulty.
-    modifiers: [
-      {
-        factor: 'tractability',
-        multipliers: { easy: 2.4, hard: 1.0, nearImpossible: 0.01 } satisfies Record<StateOf<'tractability'>, number>,
-      },
-    ],
-  },
+export const tractabilityRule: CausalRule = {
+  kind: 'cpt',
+  factor: 'tractability',
+  parents: ['interpLegibility', 'valueSpec', 'corrigibility', 'oversightScaling'],
+  cpt: buildTractabilityCpt(),
+};
+
+export const researchTerms: Extract<CausalRule, { kind: 'gatedOdds' }>['terms'] = [
+  { area: 'interpResearch', gate: 'interpLegibility', multipliers: interpMult },
+  { area: 'oversightResearch', gate: 'oversightScaling', multipliers: oversightMult },
+  { area: 'theoryResearch', gate: 'corrigibility', multipliers: theoryMult },
+  { area: 'evalsResearch', gate: 'deception', gateIsFactor: true, multipliers: evalsMult },
 ];
 
-// Baseline sub-credences, calibrated so the derived parents land near the
-// baseline sliders (tractability ≈ {.26,.539,.201}, align-yes ≈ .65).
+// Difficulty feeds the race directly: the odds of GENUINELY landing alignment in time
+// collapse if the problem itself is near-impossible, so a doomer's sub-beliefs flow
+// through difficulty into the in-time odds.
+export const tractabilityMultipliers = { easy: 2.4, hard: 1.0, nearImpossible: 0.01 } satisfies Record<
+  StateOf<'tractability'>,
+  number
+>;
+
+// Baseline sub-credences. At these, tractability computes to ≈ {.26, .54, .20}.
 export const alignmentSubBaseline = {
   interpLegibility: { legible: 0.75, partially: 0.173, opaque: 0.077 },
   valueSpec: { learnable: 0.46, brittle: 0.54 },

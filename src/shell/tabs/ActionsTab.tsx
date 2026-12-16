@@ -30,7 +30,7 @@ interface Props {
   pins: Pins;
   /** Pre-computed action ranking from App (belief-model aware). */
   ranking: { baselineEv: number; ranked: RankedAction[] };
-  /** Joint factory (net mode): the baseline joint the conditions tools intervene on, rebuilt per swept belief. */
+  /** Joint factory: the baseline joint the conditions tools intervene on, rebuilt per swept belief. */
   makeJoint?: MakeJoint;
 }
 

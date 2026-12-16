@@ -23,7 +23,7 @@ interface Props {
   evaluator: Evaluator;
   pins: Pins;
   jointProbability?: (s: Scenario) => number;
-  /** Joint factory (net mode) for the tools that perturb credences. */
+  /** Joint factory for the tools that revise beliefs (sweeps, sub-belief changes). */
   makeJoint?: MakeJoint;
 }
 
@@ -244,7 +244,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
             <>
               Sweeps your credence in one factor-state from 0 to 100% and traces the choice's net EV,
               marking the break-even credence where the verdict flips. Each point is a different belief, so
-              under the Bayes-net model the joint is re-fit to it.
+              the factors it causes move with it.
             </>
           }
         />

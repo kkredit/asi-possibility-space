@@ -1,23 +1,23 @@
 import type { CausalModel, CausalRule } from './types';
 import type { KnownFactorId } from './ids';
-import { alignmentDerivations } from './alignment';
+import { researchTerms, tractabilityMultipliers, tractabilityRule } from './alignment';
 
 // The single causal model: one rule per child factor, every cause in one place.
 // Factors without a rule are roots, read from their sliders. The multipliers are
 // fixed content; what a user can shift is each child's base rate (a tilt).
 
-const tractabilityRule = alignmentDerivations.find((d) => d.factor === 'tractability')!;
-const researchRule = alignmentDerivations.find((d) => d.factor === 'alignmentInTime')!;
-if (researchRule.kind !== 'gatedOdds') throw new Error('alignment rule must be gatedOdds');
-
 const rules: CausalRule[] = [
   tractabilityRule,
   {
-    ...researchRule,
+    kind: 'gatedOdds',
+    factor: 'alignmentInTime',
+    yesState: 'yes',
+    noState: 'no',
     // Fitted to the presets' stated views with every multiplier held fixed.
     baseOdds: 5.98,
+    terms: researchTerms,
     modifiers: [
-      ...(researchRule.modifiers ?? []),
+      { factor: 'tractability', multipliers: tractabilityMultipliers },
       // A race against the calendar; a regime buys time; a scheming default has to be beaten.
       { factor: 'takeoff', multipliers: { fast: 0.46, medium: 1, slow: 2.27 } },
       { factor: 'coordination', multipliers: { regime: 2.2, none: 0.65 } },

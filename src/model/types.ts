@@ -156,11 +156,10 @@ export interface Action {
   id: string;
   label: string;
   description: string;
-  /** Direct factor nudges. For sub-layer actions these are the FALLBACK used when
-   *  the parent factor is set directly (sub-layer detached). */
+  /** Pushes on factors, applied as interventions. Empty for an action that works
+   *  only through sub-beliefs. */
   deltas: ActionDelta[];
-  /** Sub-layer nudges; applied (and the parent re-derived) when the sub-layer is
-   *  active. Takes precedence over `deltas` for the derived parents. */
+  /** Pushes on sub-beliefs; they reach the factors through the causal rules. */
   subDeltas?: ActionSubDelta[];
 }
 
@@ -176,12 +175,12 @@ export type SubfactorId = string;
 /**
  * A belief-layer refinement of one parent factor. Subfactors carry sliders,
  * backgrounds, preset credences, and actions exactly like factors, but they do
- * NOT enter the scenario space — instead a `Derivation` computes the parent
- * factor's credences from the sub-beliefs, so the enumerated space stays small.
+ * NOT enter the scenario space: they are causes in the parent factor's `CausalRule`
+ * and are summed out, so the enumerated space stays small.
  */
 export interface Subfactor {
   id: SubfactorId;
-  /** The factor whose credences this subfactor helps derive. */
+  /** The factor this subfactor is a cause of (where its sliders are shown). */
   parent: FactorId;
   label: string;
   kind: FactorKind;
@@ -197,16 +196,16 @@ export interface Subfactor {
 export type SubCredences = Record<SubfactorId, Record<StateId, number>>;
 
 /**
- * How a parent factor's credences are derived from sub-beliefs.
+ * A rule of the causal model: how one child factor follows from its causes.
  *
- *  - `cpt`: P(parent-state | sub-state combo) marginalized over the sub-credences
- *    (keys are sub-states joined by '|' in `parents` order, like Bayes-net CPTs).
- *  - `gatedOdds`: binary parent; P(yes) = E[σ(baseOdds × ∏ term multiplier)],
- *    where each term's multiplier depends on a research area's state AND its
- *    objective gate's state (key `"areaState|gateState"`), expectation taken
- *    over the current sub- (and, for factor gates, main) credences.
+ *  - `cpt`: a table P(child state | sub-state combo); keys are sub-states joined by
+ *    '|' in `parents` order.
+ *  - `gatedOdds`: binary child; in each world the odds of `yesState` are
+ *    baseOdds × ∏ term multiplier × ∏ modifier multiplier. A term's multiplier
+ *    depends on a research area's state AND its gate's state (key
+ *    `"areaState|gateState"`); a modifier's on one factor's state.
  */
-export type Derivation =
+export type CausalRule =
   | {
       kind: 'cpt';
       factor: FactorId;
@@ -226,14 +225,10 @@ export type Derivation =
         gateIsFactor?: boolean;
         multipliers: Record<string, number>;
       }[];
-      /** Plain per-factor odds modifiers (expectation over that factor's credences).
-       *  Evaluated against the partially-derived credences, so an earlier derivation
-       *  in the list (e.g. tractability) feeds a later one (alignment-in-time). */
+      /** Per-factor odds multipliers. The factor may be a root or the child of an
+       *  earlier rule (tractability feeds alignment-in-time). */
       modifiers?: { factor: FactorId; multipliers: Record<StateId, number> }[];
     };
-
-/** A rule of the causal model: how one child factor follows from its causes. */
-export type CausalRule = Derivation;
 
 /**
  * The single causal model of the scenario space. A factor with a rule is a child,

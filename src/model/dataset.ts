@@ -34,7 +34,8 @@ import { scenarioThreads } from './scenarioThreads';
  * docs/DESIGN.md §9.
  *
  * Structure: 10 factors → 3,456 scenarios; a cached hand-reasoned value surface
- * (§ cell/failsTable/expand* below); couplings + a Bayes net for the joint.
+ * (§ cell/failsTable/expand* below). The joint comes from the causal model
+ * (causal.ts).
  * ============================================================================
  */
 
@@ -244,8 +245,8 @@ const linearContributions = {
   },
   // Coordination's DIRECT effect is small and mixed — collective restraint helps a
   // little (survival, less unilateral catastrophe) at a small agency cost
-  // (centralization). Its real leverage is INDIRECT, via the couplings/Bayes net
-  // below (it buys time for alignment & control).
+  // (centralization). Its real leverage is INDIRECT, through the causal model (it
+  // buys time for alignment & control).
   coordination: {
     regime: { survival: 0.06, agency: -0.07, suffering: 0.05, flourishing: 0.02 },
     none: {},
@@ -253,7 +254,7 @@ const linearContributions = {
   // Deception's DIRECT (linear) pull is modestly bad on average; its real bite is
   // corner-dependent (it guts a CONTROL world), captured in the cached cells by
   // expandDeception below, and probabilistic (it makes a genuine alignment solve
-  // less likely), captured by the couplings and the Bayes net.
+  // less likely), captured by the causal model.
   deception: {
     deceptive: { survival: -0.1, agency: -0.06, suffering: -0.06, flourishing: -0.08 },
     faithful: {},
@@ -692,7 +693,7 @@ function expandTakeoff(base: CachedCell): CachedCell[] {
 }
 
 // Coordination's direct value delta. Its BIG effect is on the ODDS of alignment/control
-// (couplings + Bayes net), not on the value of an already-specified world, so the direct
+// (the causal model), not on the value of an already-specified world, so the direct
 // benefit — collective restraint buying a little survival / suffering-safety — is modest
 // and régime-independent.
 //
@@ -750,7 +751,7 @@ function expandCoordination(base: CachedCell): CachedCell[] {
 // coordination), plus the same small shift a deceptive doom cell gets.
 // alignment-in-time = yes means the fielded ASI is GENUINELY aligned, so deception does
 // not collapse an ALIGNED world; its bearing there is mostly on the odds of getting one
-// (couplings + Bayes net), plus a small value cost for a solution won against scheming
+// (the causal model), plus a small value cost for a solution won against scheming
 // systems. It barely moves an already-DOOMED world and is moot under a BENIGN attractor.
 const deceptionDelta: Record<'doom' | 'aligned' | 'benign', ValueTuple> = {
   doom: [-0.03, 0.0, -0.03, -0.02],
@@ -858,12 +859,11 @@ type KnownActionDelta = {
 type KnownAction = Omit<Action, 'deltas'> & { deltas: KnownActionDelta[] };
 
 const actions: KnownAction[] = [
-  // ── the four alignment research bets (replacing the old aggregate fundAlignment) ──
-  // Each moves its research area's maturity; the payoff routes through the sub-layer
-  // derivation, GATED by the matching objective belief — so the ranking answers
-  // "which research direction is the best marginal buy given what you believe about
-  // the problem". The small direct `deltas` are the fallback used when the parent
-  // is set directly (sub-layer detached).
+  // ── the four alignment research bets ──
+  // Each moves its research area's maturity; the payoff reaches alignment-in-time
+  // through that factor's rule, GATED by the matching objective belief — so the
+  // ranking answers "which research direction is the best marginal buy given what
+  // you believe about the problem".
   {
     id: 'fundInterp',
     label: 'Fund interpretability research',

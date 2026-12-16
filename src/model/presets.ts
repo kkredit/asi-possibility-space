@@ -30,9 +30,8 @@ import type { KnownCredences, KnownFactorId, KnownSubCredences, KnownSubfactorId
  * survival route caps implied doom at ~100:1 no matter what else is set. Three
  * decimals is a deliberate SATISFICING stop: professed numbers like Yampolskiy's
  * "99.999999%" are read as directional rhetoric, not literal credences, and a
- * 1,728-cell shared-value model cannot meaningfully resolve millionths anyway.
- * With these, his model-implied extinction is ~98% (net); the derived odds of
- * alignment in time bottom out near 2% even on his sub-beliefs. That preserves his ordinal extremity
+ * 3,456-cell shared-value model cannot meaningfully resolve millionths anyway.
+ * With these, his model-implied extinction is ~99%. That preserves his ordinal extremity
  * (far beyond every other preset) without pretending to precision the model
  * doesn't have.
  *
@@ -41,9 +40,12 @@ import type { KnownCredences, KnownFactorId, KnownSubCredences, KnownSubfactorId
  * dedicated 2026 sourcing pass (per-subfactor notes/accuracy/refs in `factors`).
  * Their CONFIDENCE is calibrated against each preset's stated top-level numbers
  * (accuracy-damped sharpening/tilt: well-sourced positions barely move, vague ones
- * are pinned by what the entity actually states), so the DERIVED tractability /
- * alignment-in-time track the stated credences closely — extremes included
- * (Yampolskiy derives nearImpossible ≈ 0.96). Test-enforced tolerances; the few
+ * are pinned by what the entity actually states), so what the causal model computes
+ * for tractability / alignment-in-time from them tracks the stated credences
+ * closely — extremes included (Yampolskiy computes nearImpossible ≈ 0.96). The
+ * stated values for the computed factors (tractability, alignment in time, control,
+ * power concentration) load as base-rate overrides, so the headline always reflects
+ * the stated level. Test-enforced tolerances; the few
  * remaining tractability gaps (Hinton, Kokotajlo, Sutskever) all have the same
  * shape — stated hard-but-doable numbers vs pessimistic specific positions on
  * oversight/corrigibility — and are left visible on purpose.
@@ -78,7 +80,7 @@ export const presets: KnownPreset[] = [
       'Control of superintelligence is not merely hard but fundamentally impossible (a "perpetual safety machine"), so building AGI is near-certain catastrophe; the only winning move is not to build it.',
     pdoom: '~99.999999%',
     reconciliation:
-      'Factor credences are stated to three decimals because his positions are published impossibility proofs, and takeover severity is near-certain extinction (‘everyone dies’). Model-implied extinction lands near 98%, because even his sub-beliefs derive about a 2% chance that alignment arrives in time; the remaining distance to his professed 99.999999% is deliberate satisficing; that figure is read as directional rhetoric, and a shared 3,456-scenario model cannot resolve millionths.',
+      'Factor credences are stated to three decimals because his positions are published impossibility proofs, and takeover severity is near-certain extinction (‘everyone dies’). Model-implied extinction lands near 99%, the ceiling his own stated credences allow (he puts alignment and control each at about 1%); the remaining distance to his professed 99.999999% is deliberate satisficing; that figure is read as directional rhetoric, and a shared 3,456-scenario model cannot resolve millionths.',
     credences: {
       orthogonality: { holds: 0.998, fails: 0.002 },
       tractability: { easy: 0.001, hard: 0.004, nearImpossible: 0.995 },
@@ -146,7 +148,7 @@ export const presets: KnownPreset[] = [
       'Building superhuman AI under anything like current conditions kills everyone by default; alignment is unsolved and will not be solved in time; the only adequate response is to halt frontier development.',
     pdoom: '>95% (resists a single number)',
     reconciliation:
-      'His per-factor stances are unusually explicit (corrigibility anti-natural, oversight unworkable, value fragile), so nearly everything is pinned by direct quotes at three-decimal extremity. Model-implied doom sits in the high nineties; the residual versus \'resists a single number\' comes from the derivation\'s floor, which still gives alignment about a 2% chance of arriving in time on his sub-beliefs, plus the shared model\'s small benign-attractor floor.',
+      'His per-factor stances are unusually explicit (corrigibility anti-natural, oversight unworkable, value fragile), so nearly everything is pinned by direct quotes at three-decimal extremity. Model-implied doom sits in the high nineties; the residual versus \'resists a single number\' comes from the roughly 1% he leaves on each survival route, plus the shared model\'s small benign-attractor floor.',
     credences: {
       orthogonality: { holds: 0.995, fails: 0.005 },
       tractability: { easy: 0.001, hard: 0.019, nearImpossible: 0.98 },
@@ -211,7 +213,7 @@ export const presets: KnownPreset[] = [
       'Absent binding regulation, puts the odds of losing control to superintelligence above 90%; his priority is a treaty prohibiting its development until safety is proven and the public consents.',
     pdoom: '>90% if unregulated',
     reconciliation:
-      'His >90% figure is explicit about unregulated conditions. The credences below marginalize over his own modest hope that a coordination regime emerges, the same way Kokotajlo\'s stated number already weighs a race branch against a slowdown branch, so model-implied takeover-total lands in the low seventies rather than at the pure no-regulation ceiling. His negative technical outlook on tractability and oversight carries through unchanged.',
+      'His >90% figure is explicit about unregulated conditions. The credences below marginalize over his own modest hope that a coordination regime emerges, the same way Kokotajlo\'s stated number already weighs a race branch against a slowdown branch, so model-implied takeover-total lands in the mid-sixties rather than at the pure no-regulation ceiling. His negative technical outlook on tractability and oversight carries through unchanged.',
     credences: {
       orthogonality: { holds: 0.85, fails: 0.15 },
       tractability: { easy: 0.02, hard: 0.28, nearImpossible: 0.7 },
@@ -277,7 +279,7 @@ export const presets: KnownPreset[] = [
       'Puts his own p(doom) above 80%, up from about 20% two years earlier. Frames the central danger as an unregulated race between state and corporate actors rather than any single lab\'s alignment failure, and proposes a deterrence regime modeled on nuclear strategy in place of a voluntary pause.',
     pdoom: '>80% (up from ~20% two years earlier)',
     reconciliation:
-      'His >80% figure comes from his own account of how his estimate has moved over time; the model lands in the high sixties, the same shortfall seen in Tegmark\'s conditional ceiling. The model reads his doom as takeover-heavy, reflecting his national-security framing of the risk: a decisive capability advantage seized by one actor, or lost entirely to a misaligned system. Severity splits between extinction and lasting subjugation.',
+      'His >80% figure comes from his own account of how his estimate has moved over time; the model lands in the low seventies, the same shortfall seen in Tegmark\'s conditional ceiling. The model reads his doom as takeover-heavy, reflecting his national-security framing of the risk: a decisive capability advantage seized by one actor, or lost entirely to a misaligned system. Severity splits between extinction and lasting subjugation.',
     credences: {
       orthogonality: { holds: 0.9, fails: 0.1 },
       tractability: { easy: 0.05, hard: 0.35, nearImpossible: 0.6 },
@@ -341,7 +343,7 @@ export const presets: KnownPreset[] = [
       'A US–China race drives labs to build superintelligence within a few years, before alignment is solved; making misaligned takeover and extreme power concentration the default absent a deliberate, costly slowdown.',
     pdoom: '~70%',
     reconciliation:
-      'His clearly-stated ~70% pins the level, and it reads as TAKEOVER doom (AI-2027’s misaligned coalition wins): the model’s takeover total lands in the low sixties, a little under it, split ~3:1 extinction-to-subjugation per the race ending’s eventual wipe-out. His objective subfactor readings stay deliberately softer than his doom number; the slowdown ending shows he thinks the problem is tractable given time, so his doom flows from the race.',
+      'His clearly-stated ~70% pins the level, and it reads as TAKEOVER doom (AI-2027’s misaligned coalition wins): the model’s takeover total lands in the mid-sixties, a little under it, split ~3:1 extinction-to-subjugation per the race ending’s eventual wipe-out. His objective subfactor readings stay deliberately softer than his doom number; the slowdown ending shows he thinks the problem is tractable given time, so his doom flows from the race.',
     credences: {
       orthogonality: { fails: 0.1, holds: 0.9 },
       tractability: { easy: 0.07, hard: 0.7, nearImpossible: 0.23 },
@@ -411,7 +413,7 @@ export const presets: KnownPreset[] = [
       'Shares AI 2027\'s fast-takeoff, power-concentration, weak-coordination framing: about two-in-three odds of AI takeover if the companies do not slow down. Still more optimistic than Kokotajlo that empirical iteration plus a conceptual insight gives alignment a real chance.',
     pdoom: '~67% takeover if no slowdown (~40% of takeovers end in extinction)',
     reconciliation:
-      'His 2026 numbers are conditional: ~67% takeover if the companies do not slow down, and ~40% extinction given takeover, which pins the takeover-severity split at 40/60. The model weighs his no-slowdown branch against his modest odds of a coordination regime, so takeover total lands in the low fifties and extinction in the low twenties, close to his earlier unconditional ~50% takeover and ~25% extinction.',
+      'His 2026 numbers are conditional: ~67% takeover if the companies do not slow down, and ~40% extinction given takeover, which pins the takeover-severity split at 40/60. The model weighs his no-slowdown branch against his modest odds of a coordination regime, so takeover total lands in the high fifties, between his conditional ~67% and his earlier unconditional ~50%, and extinction lands in the mid-twenties, close to his earlier ~25%.',
     credences: {
       orthogonality: { holds: 0.9, fails: 0.1 },
       tractability: { easy: 0.1, hard: 0.65, nearImpossible: 0.25 },
@@ -678,7 +680,7 @@ export const presets: KnownPreset[] = [
       'Misaligned AI takeover is a serious, roughly coin-flip risk on the current path (35% unconditional in early 2026, 50 to 60% if nothing changes). His main bet is AI control: safety measures that hold even if the models are scheming against us, used to get through the period around full AI R&D automation.',
     pdoom: '~35% misaligned takeover (unconditional) · 50–60% on the current path · ~50% total catastrophe',
     reconciliation:
-      'He separates misaligned takeover (~35% unconditional in January 2026, 50 to 60% "if development stays on its current path" by September) from total catastrophe including human power grabs (~50%). The model lands takeover total between those two takeover figures, since his low credence in a coordination regime is weighed against some chance of a slowdown. His own estimate that only ~25% of takeovers end in literal extinction pins takeover severity, so extinction mass sits near a quarter of the takeover total, with the rest in the alive-but-disempowered band.',
+      'He separates misaligned takeover (~35% unconditional in January 2026, 50 to 60% "if development stays on its current path" by September) from total catastrophe including human power grabs (~50%). The model lands takeover total at about his unconditional figure, since his low credence in a coordination regime is weighed against some chance of a slowdown. His own estimate that only ~25% of takeovers end in literal extinction pins takeover severity, so extinction mass sits near a quarter of the takeover total, with the rest in the alive-but-disempowered band.',
     credences: {
       orthogonality: { holds: 0.8, fails: 0.2 },
       tractability: { easy: 0.2, hard: 0.6, nearImpossible: 0.2 },
@@ -743,7 +745,7 @@ export const presets: KnownPreset[] = [
       'Worried but not a doomer: ~20% catastrophe, fast takeoff, cautiously optimistic that alignment is winnable via automated alignment researchers.',
     pdoom: '~20% extinction · ~30% permanent curtailment',
     reconciliation:
-      'His ~20% extinction is read against the extinction mass and his ~30% permanent curtailment against the surviving disempowered band, not p(doom). The model comes in under both, at about 12% and 11%: his lean toward alignment arriving in time, plus real odds of alignment-by-default, keep most futures out of the misaligned worlds that produce either outcome. Forcing his headline numbers would mean overriding those stated positions.',
+      'His ~20% extinction is read against the extinction mass and his ~30% permanent curtailment against the surviving disempowered band, not p(doom). The model comes in under both, at about 13% and 11%: his lean toward alignment arriving in time, plus real odds of alignment-by-default, keep most futures out of the misaligned worlds that produce either outcome. Forcing his headline numbers would mean overriding those stated positions.',
     credences: {
       orthogonality: { holds: 0.75, fails: 0.25 },
       tractability: { easy: 0.2, hard: 0.6, nearImpossible: 0.2 },
@@ -876,7 +878,7 @@ export const presets: KnownPreset[] = [
       'Existential fear is "preposterous": intelligence does not imply a drive to dominate, objectives are designed not emergent, open-source keeps good AI ahead of bad; alignment is ordinary iterative engineering.',
     pdoom: '<1% ("effectively zero")',
     reconciliation:
-      'His stated \'effectively zero\' and his engineering-problem framing agree with the model\'s implied ~1%: his objective-driven-architecture optimism (legible by construction, learnable guardrail objectives, broad basin) leaves almost no mass in the doom corners.',
+      'His stated \'effectively zero\' and his engineering-problem framing agree with the model\'s implied figure of under 1%: his objective-driven-architecture optimism (legible by construction, learnable guardrail objectives, broad basin) leaves almost no mass in the doom corners.',
     credences: {
       orthogonality: { holds: 0.1, fails: 0.9 },
       tractability: { easy: 0.8, hard: 0.18, nearImpossible: 0.02 },
@@ -1008,7 +1010,7 @@ export const presets: KnownPreset[] = [
       'Ranks unaligned artificial intelligence as the single largest source of existential risk this century, about a 1-in-10 chance of unrecoverable catastrophe, well above nuclear war or pandemics. Treats the risk as tractable enough for steady safety and governance work to bring down.',
     pdoom: '~10% (existential catastrophe from unaligned AI)',
     reconciliation:
-      'His stated 1-in-10 figure has held since The Precipice (2020) and he reaffirmed it directly in 2024 alongside his other risk estimates. He defines existential risk to cover both extinction and unrecoverable civilizational lock-in, so it pins the model\'s takeover-total (extinction plus disempowerment) at roughly 12%, close to his own number. His comparatively calm tone next to Yudkowsky or Yampolskiy reflects a risk-estimation practice built on base rates and historical analogues.',
+      'His stated 1-in-10 figure has held since The Precipice (2020) and he reaffirmed it directly in 2024 alongside his other risk estimates. He defines existential risk to cover both extinction and unrecoverable civilizational lock-in, so it pins the model\'s takeover-total (extinction plus disempowerment) at roughly 8%, a little under his own number. His comparatively calm tone next to Yudkowsky or Yampolskiy reflects a risk-estimation practice built on base rates and historical analogues.',
     credences: {
       orthogonality: { holds: 0.55, fails: 0.45 },
       tractability: { easy: 0.35, hard: 0.55, nearImpossible: 0.1 },
@@ -1132,7 +1134,7 @@ export const presets: KnownPreset[] = [
       'Takes existential risk from superintelligence seriously (about 8–10%) but fears a single hegemon, human or AI, about as much as extinction. His answer is d/acc: deliberately accelerate defensive, decentralizing technology (biosecurity, cybersecurity, formal verification) so the world stays safe without central control, with a global "soft pause" on industrial-scale compute held in reserve.',
     pdoom: '~8–10% (down from ~10% in 2023)',
     reconciliation:
-      'His stated 8–9% (2024, revised down from ~10%) pins extinction mass in the high single digits. His longer timelines, defense-leaning forecast and moderate tractability keep the model in that range, while his worry about humans ending up as "pets" in an AI-dominated world adds a sizable alive-but-disempowered band on top. That band is the outcome his weights penalize most: agency is his highest-weighted value.',
+      'His stated 8–9% (2024, revised down from ~10%) pins extinction mass in the high single digits. His longer timelines, defense-leaning forecast and moderate tractability keep the model a little under that range, while his worry about humans ending up as "pets" in an AI-dominated world adds a sizable alive-but-disempowered band on top. That band is the outcome his weights penalize most: agency is his highest-weighted value.',
     credences: {
       orthogonality: { holds: 0.6, fails: 0.4 },
       tractability: { easy: 0.2, hard: 0.6, nearImpossible: 0.2 },

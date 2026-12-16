@@ -8,8 +8,8 @@ import type { ValueVector } from './types';
  * engine works over any factor set); this module pins the ids the *authored* content
  * uses, so typos and omissions are compile errors. Adding a factor or state here
  * ripples as a TS error through everything that must keep up: `factorDefs`,
- * `baselineCredences`, `linearContributions`, the couplings, the Bayes net,
- * `factorBackgrounds`, and every preset's credences.
+ * `linearContributions`, the causal model's notes, `factorBackgrounds`, and every
+ * preset's credences.
  */
 export const FACTOR_STATES = {
   orthogonality: ['holds', 'fails'],
