@@ -43,7 +43,7 @@ export function CausalDiagram({ nodes, factors }: Props) {
   }
 
   const nodeW = 150;
-  const nodeH = 54;
+  const nodeH = 62;
   const rowGap = 116;
   const padX = 16;
   const top = 30;
@@ -100,7 +100,7 @@ export function CausalDiagram({ nodes, factors }: Props) {
             const { cx, cy } = center(n.factor);
             const kc = f ? kindColor[f.kind] : c.slate;
             const label = n.label ?? f?.label ?? n.factor;
-            const lines = wrapLabel(label, 19, 3);
+            const lines = wrapLabel(label, 17, 3);
             const isRoot = n.parents.length === 0;
             const title = `${label}${isRoot ? ' (set by you)' : ' (computed)'}${n.note ? `\n${n.note}` : ''}`;
             return (
@@ -116,9 +116,9 @@ export function CausalDiagram({ nodes, factors }: Props) {
                     stroke={kc}
                     strokeWidth={1.5}
                   />
-                  <text x={cx} y={cy} fill={c.bone} fontSize={11} fontFamily={fonts.display} textAnchor="middle" dominantBaseline="middle">
+                  <text x={cx} y={cy} fill={c.bone} fontSize={13.5} fontFamily={fonts.display} textAnchor="middle" dominantBaseline="middle">
                     {lines.map((ln, i) => (
-                      <tspan key={i} x={cx} dy={i === 0 ? -(lines.length - 1) * 6 : 12}>
+                      <tspan key={i} x={cx} dy={i === 0 ? -(lines.length - 1) * 7.5 : 15}>
                         {ln}
                       </tspan>
                     ))}

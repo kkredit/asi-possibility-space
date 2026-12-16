@@ -160,7 +160,7 @@ function FactorControl({ factor }: { factor: Factor }) {
             opacity: pin && pin !== st.id ? 0.35 : 1,
             transition: 'opacity 120ms'
           }}>
-          <Typography sx={{ width: 92, fontSize: '0.72rem', color: c.mute }}>{st.label}</Typography>
+          <Typography sx={{ width: 112, fontSize: '0.72rem', color: c.mute }}>{st.label}</Typography>
           <Slider
             size="small"
             min={0}
@@ -402,14 +402,14 @@ export function Controls() {
       <Box
         component="span"
         onClick={() => setNetOpen(true)}
-        sx={{ alignSelf: 'flex-start', mt: '-10px !important', cursor: 'pointer', color: c.mute, fontFamily: fonts.display, fontSize: '0.74rem', '&:hover': { color: c.accent } }}
+        sx={{ alignSelf: 'flex-start', cursor: 'pointer', color: c.mute, fontFamily: fonts.display, fontSize: '0.82rem', '&:hover': { color: c.accent } }}
       >
         How these factors connect ↗
       </Box>
-      <Dialog open={netOpen} onClose={() => setNetOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontFamily: fonts.display, fontSize: '1rem' }}>How the factors connect</DialogTitle>
+      <Dialog open={netOpen} onClose={() => setNetOpen(false)} maxWidth="lg" fullWidth>
+        <DialogTitle sx={{ fontFamily: fonts.display, fontSize: '1.15rem' }}>How the factors connect</DialogTitle>
         <DialogContent>
-          <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1.5 }}>
+          <Typography variant="body2" sx={{ color: c.mute, display: 'block', mb: 1.5 }}>
             {dataset.causal.description} Hover a node for its rationale.
           </Typography>
           <CausalDiagram nodes={CAUSAL_NODES} factors={dataset.factors} />
@@ -459,7 +459,7 @@ export function Controls() {
               mb: 0.5
             }}>
             <Tooltip title={`${dim.lowLabel} (−1) … ${dim.highLabel} (+1)`} arrow>
-              <Typography sx={{ width: 92, fontSize: '0.72rem', color: c.mute }}>{dim.label}</Typography>
+              <Typography sx={{ width: 112, fontSize: '0.72rem', color: c.mute }}>{dim.label}</Typography>
             </Tooltip>
             <Slider size="small" min={0} max={1} step={0.01} value={weights[dim.id]} onChange={(_, v) => setWeight(dim.id, v as number)} sx={{ flex: 1 }} />
             <Typography sx={{ ...monoPct, width: 34, textAlign: 'right', color: c.bone }}>{weights[dim.id].toFixed(2)}</Typography>

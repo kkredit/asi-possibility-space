@@ -278,7 +278,7 @@ export function App() {
             <Paper
               sx={{
                 p: 2.25,
-                width: 360,
+                width: 400,
                 flexShrink: 0,
                 position: 'sticky',
                 top: 16,

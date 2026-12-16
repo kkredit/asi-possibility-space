@@ -98,6 +98,8 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Most type is sized in rem, so this scales the whole interface.
+        html: { fontSize: '112.5%' },
         body: {
           backgroundColor: c.ink,
           backgroundImage: `radial-gradient(1200px 600px at 75% -10%, rgba(52,211,181,0.06), transparent 60%), radial-gradient(900px 500px at 0% 0%, rgba(228,86,74,0.05), transparent 55%)`,
