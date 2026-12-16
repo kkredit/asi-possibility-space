@@ -8,24 +8,22 @@ import {
   DialogTitle,
   Divider,
   FormControl,
-  FormControlLabel,
   Link,
   MenuItem,
   Select,
   Slider,
   Stack,
-  Switch,
   Tooltip,
   Typography,
 } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import LinkIcon from '@mui/icons-material/Link';
 import { dataset } from '@model/dataset';
-import { evaluators } from '@engine/index';
+import { causalParents, childFactorIds, evaluators } from '@engine/index';
 import { FACTOR_KINDS, type Factor, type FactorKind, type Subfactor } from '@model/types';
 import { beliefMode, setHashParam, useBeliefs } from '@shell/store';
 import { encodeBeliefs } from '@shell/urlBeliefs';
-import { BayesNetDiagram } from '@viz/BayesNetDiagram';
+import { CausalDiagram } from '@viz/CausalDiagram';
 import { FactorBackground } from '@viz/FactorBackground';
 import { c, fonts, kindColor } from '@shell/theme';
 import { DEV_TOOLS } from '@shell/devTools';
@@ -50,6 +48,29 @@ const KIND_HINT: Record<FactorKind, string> = {
     'A feature of the world at ASI onset our choices substantially move. The slider forecasts its state at the threshold. Same kind of thing as contingent, just more leverage. High sensitivity ⇒ where to act.',
 };
 
+const COMPUTED = childFactorIds(dataset);
+const CAUSAL_PARENTS = causalParents(dataset);
+// The deep-dive beliefs are causes too; the diagram shows them as one node.
+const DEEP_DIVE = '__deepDive';
+const DEEP_DIVE_PARENTS = new Set((dataset.subfactors ?? []).map((sf) => sf.parent));
+const CAUSAL_NODES = [
+  ...(DEEP_DIVE_PARENTS.size > 0
+    ? [
+        {
+          factor: DEEP_DIVE,
+          label: `Deep-dive beliefs (${dataset.subfactors!.length})`,
+          parents: [],
+          note: 'The subfactor sliders under tractability and alignment in time: four structural facts and four research bets.',
+        },
+      ]
+    : []),
+  ...dataset.factors.map((f) => ({
+    factor: f.id,
+    parents: [...(DEEP_DIVE_PARENTS.has(f.id) ? [DEEP_DIVE] : []), ...(CAUSAL_PARENTS[f.id] ?? [])],
+    note: dataset.causal.notes[f.id],
+  })),
+];
+
 const monoPct = { fontFamily: fonts.mono, fontSize: '0.72rem' };
 
 function FactorControl({ factor }: { factor: Factor }) {
@@ -57,12 +78,12 @@ function FactorControl({ factor }: { factor: Factor }) {
   const pin = useBeliefs((s) => s.pins[factor.id]);
   const setCredence = useBeliefs((s) => s.setCredence);
   const setPin = useBeliefs((s) => s.setPin);
-  const alignmentMode = useBeliefs((s) => s.alignmentMode);
+  const clearOverride = useBeliefs((s) => s.clearOverride);
+  const overridden = useBeliefs((s) => !!s.tilts[factor.id]);
   const onSlide = setCredence;
   const [learnOpen, setLearnOpen] = useState(false);
-  // A parent owned by the deep dive: its sliders become derived read-outs.
-  const derivedLock =
-    alignmentMode === 'derived' && (dataset.derivations ?? []).some((d) => d.factor === factor.id);
+  // A computed factor follows from its causes; dragging it shifts its base rate.
+  const computed = COMPUTED.has(factor.id);
 
   return (
     <Box sx={{ mb: 1.75 }}>
@@ -148,13 +169,33 @@ function FactorControl({ factor }: { factor: Factor }) {
             value={dist[st.id] ?? 0}
             onChange={(_, v) => onSlide(factor.id, st.id, v as number)}
             sx={{ flex: 1 }}
-            disabled={!!pin || derivedLock}
+            disabled={!!pin}
           />
           <Typography sx={{ ...monoPct, width: 34, textAlign: 'right', color: c.bone }}>
             {Math.round((dist[st.id] ?? 0) * 100)}
           </Typography>
         </Stack>
       ))}
+      {computed ? (
+        <Tooltip
+          arrow
+          placement="top-start"
+          title={
+            overridden
+              ? 'You set this level yourself. It still responds to its causes, from the base rate you chose.'
+              : 'The model computes this from the factors that cause it. Drag a slider to set your own level; it will still respond to its causes.'
+          }
+        >
+          <Typography sx={{ fontSize: '0.66rem', color: overridden ? c.accent : c.faint, mt: 0.25, cursor: 'default' }}>
+            {overridden ? 'base rate set by you · ' : 'computed from its causes'}
+            {overridden ? (
+              <Link component="button" type="button" onClick={() => clearOverride(factor.id)} sx={{ fontSize: '0.66rem', color: c.accent, textDecorationColor: c.accent, verticalAlign: 'baseline' }}>
+                use computed
+              </Link>
+            ) : null}
+          </Typography>
+        </Tooltip>
+      ) : null}
       <DeepDive factor={factor} />
     </Box>
   );
@@ -164,7 +205,6 @@ function FactorControl({ factor }: { factor: Factor }) {
 /** One deep-dive subfactor: like a factor row, minus pins, plus its gate hint. */
 function SubfactorControl({ sub }: { sub: Subfactor }) {
   const dist = useBeliefs((s) => s.subCredences[sub.id]);
-  const active = useBeliefs((s) => s.alignmentMode === 'derived');
   const setSubCredence = useBeliefs((s) => s.setSubCredence);
   const [learnOpen, setLearnOpen] = useState(false);
   const gateLabel = sub.gatedBy
@@ -236,7 +276,6 @@ function SubfactorControl({ sub }: { sub: Subfactor }) {
             value={dist?.[st.id] ?? 0}
             onChange={(_, v) => setSubCredence(sub.id, st.id, v as number)}
             sx={{ flex: 1 }}
-            disabled={!active}
           />
           <Typography sx={{ ...monoPct, width: 34, textAlign: 'right', color: c.bone }}>
             {Math.round((dist?.[st.id] ?? 0) * 100)}
@@ -250,11 +289,8 @@ function SubfactorControl({ sub }: { sub: Subfactor }) {
 /** The collapsible deep-dive cluster under a derived parent factor. */
 function DeepDive({ factor }: { factor: Factor }) {
   const subs = (dataset.subfactors ?? []).filter((sf) => sf.parent === factor.id);
-  const alignmentMode = useBeliefs((s) => s.alignmentMode);
-  const setAlignmentMode = useBeliefs((s) => s.setAlignmentMode);
   const [open, setOpen] = useState(false);
   if (subs.length === 0) return null;
-  const derived = alignmentMode === 'derived';
 
   return (
     <Box sx={{ mt: 0.25, mb: 0.75, ml: 0.5, pl: 1.25, borderLeft: `2px solid ${c.line}` }}>
@@ -266,26 +302,13 @@ function DeepDive({ factor }: { factor: Factor }) {
         }}>
         <Typography
           onClick={() => setOpen(!open)}
-          sx={{ fontFamily: fonts.display, fontSize: '0.72rem', color: derived ? c.accent : c.mute, cursor: 'pointer', userSelect: 'none', '&:hover': { color: c.accent } }}
+          sx={{ fontFamily: fonts.display, fontSize: '0.72rem', color: c.accent, cursor: 'pointer', userSelect: 'none' }}
         >
-          {open ? '▾' : '▸'} Deep dive · {subs.length} subfactors{derived ? ' · driving this factor' : ' · detached'}
+          {open ? '▾' : '▸'} Deep dive · {subs.length} subfactors
         </Typography>
-        {open ? (
-          <FormControlLabel
-            sx={{ mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.66rem', color: c.mute } }}
-            control={<Switch size="small" checked={derived} onChange={(_, on) => setAlignmentMode(on ? 'derived' : 'direct')} />}
-            label="derive"
-            labelPlacement="start"
-          />
-        ) : null}
       </Stack>
       <Collapse in={open}>
         <Box sx={{ mt: 1 }}>
-          {derived ? null : (
-            <Typography sx={{ fontSize: '0.66rem', color: c.faint, mb: 0.75 }}>
-              Detached: the parent slider is set directly; these sub-beliefs are inert until you re-enable “derive”.
-            </Typography>
-          )}
           {subs.map((sf) => (
             <SubfactorControl key={sf.id} sub={sf} />
           ))}
@@ -300,8 +323,6 @@ export function Controls() {
   const setWeight = useBeliefs((s) => s.setWeight);
   const evaluatorId = useBeliefs((s) => s.evaluatorId);
   const setEvaluator = useBeliefs((s) => s.setEvaluator);
-  const probabilityModel = useBeliefs((s) => s.probabilityModel);
-  const setProbabilityModel = useBeliefs((s) => s.setProbabilityModel);
   const activePresetId = useBeliefs((s) => s.activePresetId);
   const browsing = useBeliefs((s) => s.browsing);
   const reset = useBeliefs((s) => s.reset);
@@ -330,8 +351,7 @@ export function Controls() {
           credences: s.credences,
           subCredences: s.subCredences,
           weights: s.weights,
-          probabilityModel: s.probabilityModel,
-          alignmentMode: s.alignmentMode,
+          overrides: Object.keys(s.tilts),
         }),
       );
     }
@@ -379,20 +399,22 @@ export function Controls() {
         </Stack>
       </Stack>
 
-      {dataset.bayesNet ? (
-        <Dialog open={netOpen} onClose={() => setNetOpen(false)} maxWidth="md" fullWidth>
-          <DialogTitle sx={{ fontFamily: fonts.display, fontSize: '1rem' }}>
-            The relationship network
-          </DialogTitle>
-          <DialogContent>
-            <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1.5 }}>
-              {dataset.bayesNet.description} Arrows point from a cause to what it shapes; roots take
-              their prior from your sliders, children from conditional tables. Hover a node for its rationale.
-            </Typography>
-            <BayesNetDiagram net={dataset.bayesNet} factors={dataset.factors} />
-          </DialogContent>
-        </Dialog>
-      ) : null}
+      <Box
+        component="span"
+        onClick={() => setNetOpen(true)}
+        sx={{ alignSelf: 'flex-start', mt: '-10px !important', cursor: 'pointer', color: c.mute, fontFamily: fonts.display, fontSize: '0.74rem', '&:hover': { color: c.accent } }}
+      >
+        How these factors connect ↗
+      </Box>
+      <Dialog open={netOpen} onClose={() => setNetOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontFamily: fonts.display, fontSize: '1rem' }}>How the factors connect</DialogTitle>
+        <DialogContent>
+          <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1.5 }}>
+            {dataset.causal.description} Hover a node for its rationale.
+          </Typography>
+          <CausalDiagram nodes={CAUSAL_NODES} factors={dataset.factors} />
+        </DialogContent>
+      </Dialog>
 
       {FACTOR_KINDS.map((kind) => {
         const factors = dataset.factors.filter((f) => f.kind === kind);
@@ -485,39 +507,6 @@ export function Controls() {
                   </FormControl>
                 </Box>
 
-                <Box>
-                  <Typography sx={{ ...monoPct, color: c.faint, mb: 0.75, letterSpacing: '0.04em' }}>PROBABILITY MODEL</Typography>
-                  <FormControl fullWidth size="small">
-                    <Select
-                      value={probabilityModel}
-                      onChange={(e) => setProbabilityModel(e.target.value as 'independence' | 'bayesNet')}
-                      sx={{ fontFamily: fonts.display, fontSize: '0.82rem' }}
-                      MenuProps={{ slotProps: { paper: { sx: { maxWidth: 340 } } } }}
-                    >
-                      <MenuItem value="independence" sx={{ display: 'block', py: 0.9 }}>
-                        <Typography sx={{ fontFamily: fonts.display, fontSize: '0.82rem', color: c.bone }}>Independence + couplings</Typography>
-                        <Typography sx={{ fontSize: '0.7rem', color: c.mute, whiteSpace: 'normal', lineHeight: 1.35 }}>
-                          Factors independent, with a few hand-set dependency corrections. Each slider is a free marginal.
-                        </Typography>
-                      </MenuItem>
-                      <MenuItem value="bayesNet" sx={{ display: 'block', py: 0.9 }}>
-                        <Typography sx={{ fontFamily: fonts.display, fontSize: '0.82rem', color: c.bone }}>Bayes net (soft evidence)</Typography>
-                        <Typography sx={{ fontSize: '0.7rem', color: c.mute, whiteSpace: 'normal', lineHeight: 1.35 }}>
-                          A DAG of relationships. Slide any factor and the untouched ones re-rake to stay consistent.
-                        </Typography>
-                      </MenuItem>
-                    </Select>
-                  </FormControl>
-                  {dataset.bayesNet ? (
-                    <Box
-                      component="span"
-                      onClick={() => setNetOpen(true)}
-                      sx={{ display: 'inline-block', mt: 0.6, cursor: 'pointer', color: c.mute, fontFamily: fonts.display, fontSize: '0.74rem', '&:hover': { color: c.accent } }}
-                    >
-                      View the network ↗
-                    </Box>
-                  ) : null}
-                </Box>
               </Stack>
             </Collapse>
           </Box>

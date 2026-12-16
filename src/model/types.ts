@@ -135,56 +135,6 @@ export interface Evaluator {
   evaluate(scenario: Scenario, dataset: Dataset): Outcome | undefined;
 }
 
-/**
- * A dependency between factors that corrects the independence assumption.
- *
- * Under independence the joint probability of a scenario is just the product of
- * each factor's marginal credence. A coupling is a log-linear correction: every
- * scenario that matches ALL of `when`'s (factor=state) conditions has its prior
- * multiplied by `multiplier` (>1 boosts that combination, <1 suppresses it, 0
- * forbids it). After every coupling has applied, the joint is renormalized so the
- * total probability mass is unchanged — couplings only *redistribute* mass.
- *
- * Example: takeoff=fast strongly implies powerConcentration=concentrated, so the
- * (fast, diffuse) combination carries a multiplier well below 1.
- */
-export interface Coupling {
-  id: string;
-  /** Human-readable rationale for the dependency. */
-  description: string;
-  /** All these (factor=state) must hold for the multiplier to apply. */
-  when: { factor: FactorId; state: StateId }[];
-  /** Prior multiplier applied to matching scenarios. */
-  multiplier: number;
-}
-
-/**
- * One node of a Bayes net over the factors: a factor plus its parents and a
- * conditional probability table. The net is the principled successor to the
- * independence-plus-`Coupling` probability model (see docs/MODEL.md §5): it defines
- * the joint exactly as `P(scenario) = ∏_f P(state_f | parents(f))`.
- *
- * The `cpt` maps each combination of parent states to a distribution over THIS
- * factor's states. The key is the parents' state ids joined by '|' in `parents`
- * order (e.g. parents `['takeoff','tractability']` → key `'fast|hard'`). A root node
- * (no parents) omits the table: its prior is read live from the user's credences, so
- * the sliders on root factors stay meaningful (they ARE the root priors).
- */
-export interface BayesNetNode {
-  factor: FactorId;
-  parents: FactorId[];
-  /** Distribution over this factor's states per parent-state combination. Omitted
-   *  (or empty) for roots, whose prior comes from the current credences. */
-  cpt?: Record<string, Record<StateId, number>>;
-  /** Human-readable rationale for this node's dependence on its parents. */
-  note?: string;
-}
-
-export interface BayesNet {
-  description: string;
-  nodes: BayesNetNode[];
-}
-
 /** A single nudge: shift probability mass of `factor` toward `towardState`. */
 export interface ActionDelta {
   factor: FactorId;
@@ -281,6 +231,21 @@ export type Derivation =
        *  in the list (e.g. tractability) feeds a later one (alignment-in-time). */
       modifiers?: { factor: FactorId; multipliers: Record<StateId, number> }[];
     };
+
+/** A rule of the causal model: how one child factor follows from its causes. */
+export type CausalRule = Derivation;
+
+/**
+ * The single causal model of the scenario space. A factor with a rule is a child,
+ * computed from its causes; every other factor is a root, read from its slider.
+ * Rules are ordered: a rule may read the child of an earlier rule.
+ */
+export interface CausalModel {
+  description: string;
+  rules: CausalRule[];
+  /** Per factor: why it is a root, or what its rule encodes. */
+  notes: Record<FactorId, string>;
+}
 
 /** Per-factor-state-dimension additive contributions for the linear evaluator. */
 export type LinearContributions = Record<
@@ -387,18 +352,14 @@ export interface Dataset {
   factors: Factor[];
   /** Belief-layer subfactors (deep dives under a parent factor); optional. */
   subfactors?: Subfactor[];
-  /** How the derived parents' credences are computed from sub-beliefs. */
-  derivations?: Derivation[];
-  /** Default sub-credences (calibrated so derived parents ≈ baselineCredences). */
+  /** The causal model: the one probability model over the scenario space. */
+  causal: CausalModel;
+  /** Default sub-credences. */
   subBaseline?: SubCredences;
   valueDimensions: ValueDimension[];
   actions: Action[];
-  /** Dependencies between factors; corrects the independence assumption. */
-  couplings: Coupling[];
-  /** Optional Bayes net — the principled alternative to independence×couplings as
-   *  the probability model. When present, `analyze` can use it instead. */
-  bayesNet?: BayesNet;
-  /** Default credences (the starting odds). */
+  /** Default credences of the root factors (the starting odds). Computed factors
+   *  have no authored default; see `baselineWorld`. */
   baselineCredences: Credences;
   /** Default value-dimension weights (sum normalized at use). */
   defaultWeights: ValueVector;

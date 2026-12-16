@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Dialog,
@@ -21,33 +21,19 @@ import type { Evaluator, Preset } from '@model/types';
 import { presets } from '@model/presets';
 import { dataset } from '@model/dataset';
 import type { KnownFactorId } from '@model/ids';
-import { analyze, cachedEvaluator, deriveCredences, doomMass, getEvaluator, reconcileJoint } from '@engine/index';
-import { beliefMode, useBeliefs, type ProbabilityModel } from '@shell/store';
+import { analyze, cachedEvaluator, doomMass, getEvaluator, statedWorld } from '@engine/index';
+import { beliefMode, useBeliefs } from '@shell/store';
 import { InfoTip } from '@viz/InfoTip';
 import { fmtSigned } from '@viz/text';
 import { c, fonts, valueColor } from '@shell/theme';
 import { Panel } from '@shell/Panel';
 
-/** Analyze a preset under the ACTIVE evaluator + probability model — so the preset's
- *  EV and implied p(doom) match what the headline shows once that preset is loaded,
- *  and both track when you switch the value model or probability model. Credences are
- *  merged over the baseline exactly as the store does when applying the preset, so a
- *  preset that omits a factor still analyzes with a full distribution. */
-function analyzePreset(p: Preset, model: ProbabilityModel, evaluator: Evaluator) {
-  const stated = { ...dataset.baselineCredences, ...p.credences };
-  // The store loads presets in derived mode: the deep-dive derives tractability and
-  // alignment-in-time from the preset's sub-credences. Mirror that here so the menu
-  // EV matches the headline once loaded.
-  const subs = { ...(dataset.subBaseline ?? {}), ...(p.subCredences ?? {}) };
-  const credences = deriveCredences(dataset, stated, subs);
-  const weights = p.weights ?? dataset.defaultWeights;
-  const joint =
-    model === 'bayesNet' && dataset.bayesNet
-      ? reconcileJoint(dataset.bayesNet, dataset.factors, credences, credences).probability
-      : undefined;
-  return analyze(dataset, credences, weights, evaluator, {}, joint);
+/** Analyze a preset under the active evaluator, exactly as the store loads it, so
+ *  the menu's EV and implied p(doom) match the headline once that preset is applied. */
+function analyzePreset(p: Preset, evaluator: Evaluator) {
+  const world = statedWorld(dataset, p.credences, p.subCredences);
+  return analyze(dataset, world.credences, p.weights ?? dataset.defaultWeights, evaluator, {}, world.joint);
 }
-
 
 const sectionLabel = {
   fontFamily: fonts.display,
@@ -100,16 +86,16 @@ const featured = presets.filter((p) => FEATURED.has(p.id)).sort(byEsteem);
 const moreLabsAndOrgs = presets.filter((p) => !FEATURED.has(p.id) && isLabOrOrg(p)).sort(byEsteem);
 const morePeople = presets.filter((p) => !FEATURED.has(p.id) && !isLabOrOrg(p)).sort(byEsteem);
 
-function presetItem(p: Preset, ev: number) {
+function presetItem(p: Preset, ev: number | undefined) {
   return (
     <MenuItem key={p.id} value={p.id} sx={{ fontSize: '0.82rem' }}>
       <Box component="span" sx={{ flex: 1 }}>{displayName(p)}</Box>
       <Box
         component="span"
-        title={`expected value ${fmtSigned(ev)}`}
-        sx={{ fontFamily: fonts.mono, fontSize: '0.74rem', color: valueColor(ev), ml: 1.5 }}
+        title={ev === undefined ? 'computing…' : `expected value ${fmtSigned(ev)}`}
+        sx={{ fontFamily: fonts.mono, fontSize: '0.74rem', color: ev === undefined ? c.faint : valueColor(ev), ml: 1.5 }}
       >
-        {fmtSigned(ev)}
+        {ev === undefined ? '…' : fmtSigned(ev)}
       </Box>
     </MenuItem>
   );
@@ -250,7 +236,6 @@ export function Presets() {
   const applyPreset = useBeliefs((s) => s.applyPreset);
   const previewPreset = useBeliefs((s) => s.previewPreset);
   const resumeBrowsing = useBeliefs((s) => s.resumeBrowsing);
-  const probabilityModel = useBeliefs((s) => s.probabilityModel);
   const evaluatorId = useBeliefs((s) => s.evaluatorId);
   const [showSources, setShowSources] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -270,20 +255,34 @@ export function Presets() {
 
   const active = presets.find((p) => p.id === activePresetId);
 
-  // EV + implied p(doom) per preset, under the ACTIVE model (recomputed on toggle).
-  const { presetEv, presetDoom } = useMemo(() => {
+  // EV + implied p(doom) per preset under the active evaluator. Resolving a preset
+  // against the causal model takes a moment, so the table fills in one preset per
+  // tick after first paint instead of blocking it.
+  const [{ presetEv, presetDoom }, setPresetStats] = useState<{
+    presetEv: Record<string, number>;
+    presetDoom: Record<string, number>;
+  }>({ presetEv: {}, presetDoom: {} });
+  useEffect(() => {
+    let cancelled = false;
+    const evaluator = getEvaluator(evaluatorId);
     const ev: Record<string, number> = {};
     const doom: Record<string, number> = {};
-    const evaluator = getEvaluator(evaluatorId);
-    for (const p of presets) {
-      const a = analyzePreset(p, probabilityModel, evaluator);
+    let i = 0;
+    const step = () => {
+      if (cancelled) return;
+      const p = presets[i++];
+      const a = analyzePreset(p, evaluator);
       ev[p.id] = a.ev;
-      doom[p.id] = doomMass(
-        (evaluator.id === cachedEvaluator.id ? a : analyzePreset(p, probabilityModel, cachedEvaluator)).scenarios,
-      );
-    }
-    return { presetEv: ev, presetDoom: doom };
-  }, [probabilityModel, evaluatorId]);
+      doom[p.id] = doomMass((evaluator.id === cachedEvaluator.id ? a : analyzePreset(p, cachedEvaluator)).scenarios);
+      setPresetStats({ presetEv: { ...ev }, presetDoom: { ...doom } });
+      if (i < presets.length) setTimeout(step, 0);
+    };
+    setPresetStats({ presetEv: {}, presetDoom: {} });
+    setTimeout(step, 0);
+    return () => {
+      cancelled = true;
+    };
+  }, [evaluatorId]);
 
   const copyLink = async () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -368,15 +367,13 @@ export function Presets() {
             )}
             <Typography sx={{ fontSize: '0.72rem', color: c.mute, display: 'inline-flex', alignItems: 'center' }}>
               Model-implied extinction mass:{' '}
-              <Box component="span" sx={{ fontFamily: fonts.mono, color: valueColor(-presetDoom[active.id]), ml: 0.5 }}>
-                {Math.round(presetDoom[active.id] * 100)}%
+              <Box component="span" sx={{ fontFamily: fonts.mono, color: presetDoom[active.id] === undefined ? c.faint : valueColor(-presetDoom[active.id]), ml: 0.5 }}>
+                {presetDoom[active.id] === undefined ? '…' : `${Math.round(presetDoom[active.id] * 100)}%`}
               </Box>
               <InfoTip>
                 The probability this model puts on extinction-level outcomes (survival ≈ lost), given
-                this entity's credences and the <em>shared</em> outcome model, under the{' '}
-                <b>active probability model</b> ({probabilityModel === 'bayesNet' ? 'Bayes net' : 'independence + couplings'}),
-                so it equals the headline p(doom) once you load this preset. Toggle the probability model
-                and this value tracks it. It can diverge from a <em>stated</em> p(doom) for two reasons:
+                this entity's credences and the <em>shared</em> outcome model, so it equals the headline
+                p(doom) once you load this preset. It can diverge from a <em>stated</em> p(doom) for two reasons:
                 (1) a gestalt p(doom) often differs from the product of someone's per-factor credences
                 (people aren't internally consistent), and (2) the outcome model is shared, so it may value
                 a scenario like "misaligned but controlled" more optimistically than a given pessimist
@@ -421,8 +418,8 @@ export function Presets() {
                   <Typography sx={{ fontSize: '0.74rem', color: c.mute, mb: 0.6 }}>
                     Stated: <Box component="span" sx={{ fontFamily: fonts.mono, color: c.bone }}>{active.pdoom ?? 'no number on record'}</Box>
                     {' · '}model-implied extinction mass:{' '}
-                    <Box component="span" sx={{ fontFamily: fonts.mono, color: valueColor(-presetDoom[active.id]) }}>
-                      {Math.round(presetDoom[active.id] * 100)}%
+                    <Box component="span" sx={{ fontFamily: fonts.mono, color: presetDoom[active.id] === undefined ? c.faint : valueColor(-presetDoom[active.id]) }}>
+                      {presetDoom[active.id] === undefined ? '…' : `${Math.round(presetDoom[active.id] * 100)}%`}
                     </Box>
                   </Typography>
                   <Typography sx={{ fontSize: '0.76rem', color: c.bone, lineHeight: 1.55 }}>

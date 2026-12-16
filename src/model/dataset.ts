@@ -1,10 +1,7 @@
 import type {
   Action,
   ActionDelta,
-  BayesNet,
-  BayesNetNode,
   CachedCell,
-  Coupling,
   Dataset,
   Factor,
   Scenario,
@@ -16,13 +13,13 @@ import {
   FACTOR_STATES,
   type KnownCredences,
   type KnownFactorId,
-  type KnownFactorState,
   type KnownLinearContributions,
   type StateOf,
 } from './ids';
 import { classifyCorner, isTakeover, type Corner } from './corners';
 import { factorBackgrounds } from './factorBackground';
-import { alignmentDerivations, alignmentSubBaseline, alignmentSubfactors } from './alignment';
+import { alignmentSubBaseline, alignmentSubfactors } from './alignment';
+import { causalModel } from './causal';
 import { scenarioThreads } from './scenarioThreads';
 
 /**
@@ -188,19 +185,17 @@ function buildFactor<F extends KnownFactorId>(id: F): Factor {
 
 const factors: Factor[] = FACTOR_IDS.map((id) => buildFactor(id));
 
-// Starting odds (default credences). Each factor's states sum to 1.
+// Starting odds for the ROOT factors (each sums to 1). The computed factors
+// (tractability, alignment in time, control, power concentration) have no authored
+// default: theirs is whatever the causal model gives at these roots.
 const baselineCredences = {
   orthogonality: { holds: 0.95, fails: 0.05 },
-  tractability: { easy: 0.26, hard: 0.539, nearImpossible: 0.201 },
   offenseDefense: { offense: 0.7, balanced: 0.2, defense: 0.1 },
   takeoff: { fast: 0.2, medium: 0.6, slow: 0.2 },
-  powerConcentration: { concentrated: 0.8, diffuse: 0.2 },
-  alignmentInTime: { yes: 0.65, no: 0.35 },
-  controlDeployed: { yes: 0.45, no: 0.55 },
   coordination: { regime: 0.7, none: 0.3 },
   deception: { deceptive: 0.6, faithful: 0.4 },
   takeoverSeverity: { extinction: 0.8, subjugation: 0.2 },
-} satisfies KnownCredences;
+} satisfies Partial<KnownCredences>;
 
 // Default weights — survival & suffering weighted highest.
 const defaultWeights: ValueVector = {
@@ -848,296 +843,6 @@ const cachedOutcomes: CachedCell[] = preDeception
   .flatMap((c) => expandDeception(c, doomSiblingValue))
   .flatMap(expandSeverity);
 
-// ============================================================================
-//  COUPLINGS — dependencies that correct the independence assumption (§9.4).
-// ----------------------------------------------------------------------------
-// Each coupling multiplies the independent prior of every scenario matching ALL
-// its `when` conditions; `analyze` then renormalizes so total mass is preserved.
-// Multiplier < 1 suppresses a combination, > 1 boosts it, 0 forbids it. These are
-// dependency strengths — argue with them and edit.
-// ============================================================================
-// Couplings with content-typed `when` conditions: a state that doesn't belong to
-// its factor is a compile error.
-type KnownCoupling = Omit<Coupling, 'when'> & { when: KnownFactorState[] };
-
-const couplings: KnownCoupling[] = [
-  // --- Takeoff speed ↔ power concentration -------------------------------------
-  // A fast (hard) takeoff hands a decisive strategic advantage to whoever crosses
-  // first, so capability concentrates almost by definition. Suppress the
-  // fast-but-diffuse corner hard; after renormalization P(concentrated | fast)≈0.9.
-  {
-    id: 'fastTakeoff_concentrates',
-    description: 'Fast takeoff ⇒ a decisive first-mover advantage ⇒ power is almost certainly concentrated.',
-    when: [{ factor: 'takeoff', state: 'fast' }, { factor: 'powerConcentration', state: 'diffuse' }],
-    multiplier: 0.12,
-  },
-  // A slow takeoff gives trailing actors time to catch up, so diffusion is somewhat
-  // more likely than the marginal suggests.
-  {
-    id: 'slowTakeoff_diffuses',
-    description: 'Slow takeoff ⇒ others have time to catch up ⇒ concentration is less likely.',
-    when: [{ factor: 'takeoff', state: 'slow' }, { factor: 'powerConcentration', state: 'concentrated' }],
-    multiplier: 0.6,
-  },
-  // A coordination regime governs the frontier — licensing, compute allocation — which
-  // tends to concentrate the (now-governable) few; suppress the regime-but-diffuse corner.
-  {
-    id: 'coordination_concentrates',
-    description: 'A coordination regime concentrates the governable frontier ⇒ regime-but-diffuse is less likely.',
-    when: [{ factor: 'coordination', state: 'regime' }, { factor: 'powerConcentration', state: 'diffuse' }],
-    multiplier: 0.7,
-  },
-
-  // --- Takeoff speed ↔ getting alignment / control in time ---------------------
-  // "Solved & deployed in time" is a race against the calendar. Fast takeoff shrinks
-  // the calendar; slow takeoff lengthens it.
-  {
-    id: 'fastTakeoff_missesAlignment',
-    description: 'Fast takeoff ⇒ far less time to field aligned ASI before catastrophe.',
-    when: [{ factor: 'takeoff', state: 'fast' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 0.5,
-  },
-  {
-    id: 'fastTakeoff_missesControl',
-    description: 'Fast takeoff ⇒ less time to stand up and deploy control/monitoring.',
-    when: [{ factor: 'takeoff', state: 'fast' }, { factor: 'controlDeployed', state: 'yes' }],
-    multiplier: 0.65,
-  },
-  {
-    id: 'slowTakeoff_aidsAlignment',
-    description: 'Slow takeoff ⇒ more calendar time, so alignment-in-time is more likely.',
-    when: [{ factor: 'takeoff', state: 'slow' }, { factor: 'alignmentInTime', state: 'no' }],
-    multiplier: 0.65,
-  },
-
-  // --- Orthogonality ↔ alignment tractability ----------------------------------
-  // If orthogonality FAILS, sufficiently capable systems converge toward broadly
-  // benign goals on their own — so "aligning" them is moot/easy, NOT a hard
-  // technical problem. Push tractability toward easy and away from near-impossible.
-  // (This encodes the model's current benign-attractor reading of "fails". A
-  // malign-attractor variant would instead make tractability near-impossible —
-  // flip these two multipliers to model that.)
-  {
-    id: 'orthogonalityFails_alignmentEasy',
-    description: 'Orthogonality fails (benign convergence) ⇒ alignment is effectively a non-problem (easy).',
-    when: [{ factor: 'orthogonality', state: 'fails' }, { factor: 'tractability', state: 'easy' }],
-    multiplier: 2.2,
-  },
-  {
-    id: 'orthogonalityFails_notNearImpossible',
-    description: 'Orthogonality fails ⇒ alignment being near-impossible is incoherent; suppress it.',
-    when: [{ factor: 'orthogonality', state: 'fails' }, { factor: 'tractability', state: 'nearImpossible' }],
-    multiplier: 0.2,
-  },
-
-  // --- Alignment tractability ↔ alignment solved in time ------------------------
-  // How hard the problem is sets the odds of landing it: an easy problem is far
-  // more likely to be solved in time, a near-impossible one far less. (The Bayes
-  // net carries the same edge in the alignment-in-time CPT.)
-  {
-    id: 'easyAlignment_landsInTime',
-    description: 'Alignment is easy ⇒ fielding aligned ASI in time is much more likely.',
-    when: [{ factor: 'tractability', state: 'easy' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 2.5,
-  },
-  {
-    id: 'nearImpossibleAlignment_missesInTime',
-    description: 'Alignment is near-impossible ⇒ fielding aligned ASI in time is very unlikely.',
-    when: [{ factor: 'tractability', state: 'nearImpossible' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 0.2,
-  },
-
-  // --- Coordination regime ↔ getting alignment / control in time ----------------
-  // A coordination regime buys calendar time and standardizes safety, so it raises
-  // the odds that alignment and control are actually fielded in time. (This is
-  // coordination's main leverage — its direct value effect is small.)
-  {
-    id: 'coordination_aidsAlignment',
-    description: 'A coordination regime buys time and standards ⇒ alignment-in-time is more likely.',
-    when: [{ factor: 'coordination', state: 'regime' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 1.6,
-  },
-  {
-    id: 'coordination_aidsControl',
-    description: 'A coordination regime mandates monitoring/control ⇒ control-deployed is more likely.',
-    when: [{ factor: 'coordination', state: 'regime' }, { factor: 'controlDeployed', state: 'yes' }],
-    multiplier: 1.5,
-  },
-  {
-    id: 'noCoordination_missesAlignment',
-    description: 'No coordination ⇒ an uncoordinated race makes alignment-in-time less likely.',
-    when: [{ factor: 'coordination', state: 'none' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 0.8,
-  },
-
-  // --- Orthogonality ↔ deceptive alignment -------------------------------------
-  // If misalignment is the default (orthogonality holds), deceptive alignment is the
-  // natural failure mode; if orthogonality fails (benign convergence), systematic
-  // scheming is much less likely.
-  {
-    id: 'orthogonalityHolds_deceptive',
-    description: 'Orthogonality holds ⇒ deceptive alignment is the likely failure mode.',
-    when: [{ factor: 'orthogonality', state: 'holds' }, { factor: 'deception', state: 'deceptive' }],
-    multiplier: 1.25,
-  },
-  {
-    id: 'orthogonalityFails_faithful',
-    description: 'Orthogonality fails (benign convergence) ⇒ systematic deception is unlikely.',
-    when: [{ factor: 'orthogonality', state: 'fails' }, { factor: 'deception', state: 'deceptive' }],
-    multiplier: 0.5,
-  },
-
-  // --- Deceptive alignment ↔ alignment solved in time --------------------------
-  // Deceptive alignment is a SUBCLASS of unsolved alignment: a system that fakes its
-  // evaluations IS an alignment failure. So "genuinely solved & deployed in time" and
-  // "deception is the default" mostly exclude each other: a genuine solve has to beat
-  // systems that scheme by default. This coupling is where deception bears on
-  // alignment; the value surface treats an aligned world as genuinely aligned either
-  // way. Control is deliberately NOT suppressed the same way: control is designed for
-  // untrusted systems, so deception doesn't make DEPLOYING it less likely — it voids
-  // its effectiveness, which the value surface (expandDeception) prices in.
-  {
-    id: 'deceptive_underminesAlignment',
-    description:
-      'Deceptive alignment IS unsolved alignment ⇒ genuinely fielding aligned ASI while deception is the default is unlikely.',
-    when: [{ factor: 'deception', state: 'deceptive' }, { factor: 'alignmentInTime', state: 'yes' }],
-    multiplier: 0.3,
-  },
-];
-
-// ============================================================================
-//  BAYES NET — the principled successor to independence×couplings (DESIGN §9.4,
-//  docs/MODEL.md §5). A DAG over the factors with a CPT per node defines the joint
-//  exactly: P(scenario) = ∏ P(state | parents). Root nodes (the objective facts plus
-//  takeoff) read their prior live from the sliders; child nodes are conditioned on
-//  their parents. These CPTs are authored estimates — argue with them and edit. The
-//  edges mirror the couplings above: takeoff drives concentration and the "in time"
-//  factors; orthogonality drives tractability.
-//
-//  This is OPT-IN: `analyze` still uses independence×couplings by default. The net is
-//  validated and ready to wire in as a selectable probability model (see MODEL.md §5
-//  for what remains — the UI toggle and the child-slider semantics).
-// ============================================================================
-// CPT typing: template-literal keys make the tables completeness-checked — every
-// parent-state combination must be present, and a typo'd state id can't key a row.
-type TakeoffState = StateOf<'takeoff'>;
-type CoordState = StateOf<'coordination'>;
-
-// Base P(yes) for the "solved in time" factors before the coordination modifier.
-const alignBaseYes: Record<`${TakeoffState}|${StateOf<'tractability'>}`, number> = {
-  'fast|easy': 0.4, 'fast|hard': 0.2, 'fast|nearImpossible': 0.05,
-  'medium|easy': 0.6, 'medium|hard': 0.35, 'medium|nearImpossible': 0.1,
-  'slow|easy': 0.8, 'slow|hard': 0.55, 'slow|nearImpossible': 0.2,
-};
-const controlBaseYes: Record<TakeoffState, number> = { fast: 0.3, medium: 0.5, slow: 0.65 };
-
-// CPT modifiers act on ODDS, so they compose without saturating: a modifier of 2
-// doubles the odds of the target state whatever the base probability.
-const scaleOdds = (p: number, k: number): number => (k * p) / (1 - p + k * p);
-
-// Fold a coordination modifier into a binary "yes/no" CPT: a regime scales the odds
-// of "yes" up, no coordination scales them down. The parent key gains a trailing
-// `|regime` / `|none` segment.
-function withCoordination<K extends string>(
-  baseYes: Record<K, number>,
-): Record<`${K}|${CoordState}`, Record<'yes' | 'no', number>> {
-  const out = {} as Record<`${K}|${CoordState}`, Record<'yes' | 'no', number>>;
-  for (const base of Object.keys(baseYes) as K[]) {
-    for (const coord of ['regime', 'none'] as const) {
-      const p = scaleOdds(baseYes[base], coord === 'regime' ? 2.2 : 0.65);
-      out[`${base}|${coord}`] = { yes: p, no: 1 - p };
-    }
-  }
-  return out;
-}
-
-// Fold the deception modifier into the alignment CPT: where capable systems scheme
-// by default, a genuine solve has to beat the scheming, so the odds that alignment
-// was solved & deployed in time fall sharply; a faithful default makes it somewhat
-// easier. The parent key gains a trailing `|deceptive` / `|faithful`.
-function withDeception<K extends string>(
-  cpt: Record<K, Record<'yes' | 'no', number>>,
-): Record<`${K}|${StateOf<'deception'>}`, Record<'yes' | 'no', number>> {
-  const out = {} as Record<`${K}|${StateOf<'deception'>}`, Record<'yes' | 'no', number>>;
-  for (const key of Object.keys(cpt) as K[]) {
-    for (const dec of ['deceptive', 'faithful'] as const) {
-      const p = scaleOdds(cpt[key].yes, dec === 'deceptive' ? 0.3 : 1.35);
-      out[`${key}|${dec}`] = { yes: p, no: 1 - p };
-    }
-  }
-  return out;
-}
-
-// P(concentrated | takeoff), before coordination. Fast takeoff concentrates.
-const concentratedBase: Record<TakeoffState, number> = { fast: 0.9, medium: 0.55, slow: 0.35 };
-// Coordination shapes concentration too: a governance regime tends to concentrate the
-// (now-governable) frontier — licensing, compute allocation — while an uncoordinated
-// world leaves it a touch more diffuse. Parent order is (takeoff, coordination).
-function concentrationCpt(
-  base: Record<TakeoffState, number>,
-): Record<`${TakeoffState}|${CoordState}`, Record<StateOf<'powerConcentration'>, number>> {
-  const out = {} as Record<`${TakeoffState}|${CoordState}`, Record<StateOf<'powerConcentration'>, number>>;
-  for (const t of Object.keys(base) as TakeoffState[]) {
-    for (const coord of ['regime', 'none'] as const) {
-      const p = scaleOdds(base[t], coord === 'regime' ? 1.4 : 0.85);
-      out[`${t}|${coord}`] = { concentrated: p, diffuse: 1 - p };
-    }
-  }
-  return out;
-}
-
-// One node per known factor, completeness-checked: adding a factor in ids.ts is a
-// compile error here until it gets a node (validateBayesNet still checks at runtime
-// for arbitrary datasets). Authored in display order: roots first, then children.
-type KnownBayesNode = Omit<BayesNetNode, 'factor' | 'parents'> & { parents: KnownFactorId[] };
-
-const bayesNodes: Record<KnownFactorId, KnownBayesNode> = {
-  // --- roots: priors read live from credences (no CPT) -----------------------
-  orthogonality: { parents: [], note: 'Root: a structural fact; prior from your slider.' },
-  offenseDefense: { parents: [], note: 'Root: a structural fact; prior from your slider.' },
-  takeoff: { parents: [], note: 'Root: treated as exogenous; prior from your slider.' },
-  coordination: { parents: [], note: 'Root: our collective choice; prior from your slider. Buys time for alignment & control.' },
-  deception: { parents: [], note: 'Root: a structural fact about how training scales; prior from your slider. Decides whether deployed control can be trusted.' },
-  takeoverSeverity: { parents: [], note: 'Root: a structural fact about what a victorious misaligned ASI does with a defeated humanity; prior from your slider. Only bites in takeover worlds.' },
-
-  // --- tractability | orthogonality -----------------------------------------
-  tractability: {
-    parents: ['orthogonality'],
-    note: 'If orthogonality fails (benign convergence), alignment is effectively a non-problem, so tractability skews easy.',
-    cpt: {
-      holds: { easy: 0.2, hard: 0.5, nearImpossible: 0.3 },
-      fails: { easy: 0.6, hard: 0.3, nearImpossible: 0.1 },
-    } satisfies Record<StateOf<'orthogonality'>, Record<StateOf<'tractability'>, number>>,
-  },
-
-  // --- powerConcentration | (takeoff, coordination) -------------------------
-  powerConcentration: {
-    parents: ['takeoff', 'coordination'],
-    note: 'A fast takeoff hands a decisive first-mover advantage, so capability concentrates; a slow one lets others catch up. A coordination regime also concentrates the (now-governable) frontier (licensing, compute allocation) while an uncoordinated world stays a touch more diffuse.',
-    cpt: concentrationCpt(concentratedBase),
-  },
-
-  // --- alignmentInTime | (takeoff, tractability, coordination, deception) ---
-  alignmentInTime: {
-    parents: ['takeoff', 'tractability', 'coordination', 'deception'],
-    note: 'A race against the calendar (takeoff) gated by problem difficulty (tractability); a coordination regime buys time and standards, raising the odds. Deceptive alignment is itself an unsolved-alignment failure mode, so it slashes the odds the race was GENUINELY won.',
-    cpt: withDeception(withCoordination(alignBaseYes)),
-  },
-
-  // --- controlDeployed | (takeoff, coordination) ----------------------------
-  controlDeployed: {
-    parents: ['takeoff', 'coordination'],
-    note: 'Standing up and deploying control/monitoring takes calendar time; a coordination regime mandates and accelerates it.',
-    cpt: withCoordination(controlBaseYes),
-  },
-};
-
-const bayesNet: BayesNet = {
-  description:
-    'DAG: objective facts, takeoff, coordination, and deceptive alignment are roots (priors from your sliders); tractability depends on orthogonality; power concentration depends on takeoff and coordination (a governance regime concentrates the governable frontier); and the “solved in time” factors depend on takeoff, tractability, and whether a coordination regime is in place. Deception additionally gates alignment-in-time: deceptive alignment IS unsolved alignment, so a deceptive default makes a genuine solve much less likely. It also decides whether a deployed control regime can actually be trusted.',
-  nodes: (Object.keys(bayesNodes) as KnownFactorId[]).map((factor) => ({ factor, ...bayesNodes[factor] })),
-};
-
 // Actions push influenceable factors toward a target state. Objective factors are
 // off-limits by construction. Deltas are content-typed: a towardState that doesn't
 // belong to its factor is a compile error.
@@ -1147,9 +852,6 @@ const bayesNet: BayesNet = {
 // worth on each lever rather than how large an effect each action was assumed to
 // have. There is no cost term: read the ranking as leverage per unit of push.
 const ACTION_PUSH = 0.25;
-// Detached-mode stand-in for a research bet (sub-layer off): one research area is a
-// fraction of the whole alignment effort, so it moves the parent less.
-const RESEARCH_FALLBACK_PUSH = 0.1;
 type KnownActionDelta = {
   [F in KnownFactorId]: Omit<ActionDelta, 'factor' | 'towardState'> & { factor: F; towardState: StateOf<F> };
 }[KnownFactorId];
@@ -1167,7 +869,7 @@ const actions: KnownAction[] = [
     label: 'Fund interpretability research',
     description:
       'Push mechanistic interpretability toward maturity: feature dictionaries, audits, internals-based deception detection. Pays off in worlds where cognition is legible.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    deltas: [],
     subDeltas: [{ subfactor: 'interpResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
@@ -1175,7 +877,7 @@ const actions: KnownAction[] = [
     label: 'Fund scalable oversight',
     description:
       'Push debate, weak-to-strong and process supervision toward production use. Pays off in worlds where weaker judges can hold stronger systems.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    deltas: [],
     subDeltas: [{ subfactor: 'oversightResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
@@ -1183,7 +885,7 @@ const actions: KnownAction[] = [
     label: 'Fund agent foundations & guarantees',
     description:
       'Push formal alignment theory: corrigibility, ELK, provable safety. Matters most exactly in the worlds where empirical iteration fails.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    deltas: [],
     subDeltas: [{ subfactor: 'theoryResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
@@ -1191,7 +893,7 @@ const actions: KnownAction[] = [
     label: 'Fund evals & model organisms',
     description:
       'Push the science of catching misalignment: dangerous-capability evals, model organisms, deception detection. The tripwire everything else consumes; pays off most where deception is the default.',
-    deltas: [{ factor: 'alignmentInTime', towardState: 'yes', magnitude: RESEARCH_FALLBACK_PUSH }],
+    deltas: [],
     subDeltas: [{ subfactor: 'evalsResearch', towardState: 'mature', magnitude: ACTION_PUSH }],
   },
   {
@@ -1221,12 +923,10 @@ export const dataset: Dataset = {
   name: 'AI Safety Possibility-Space Explorer',
   factors,
   subfactors: alignmentSubfactors,
-  derivations: alignmentDerivations,
+  causal: causalModel,
   subBaseline: alignmentSubBaseline,
   valueDimensions,
   actions,
-  couplings,
-  bayesNet,
   baselineCredences,
   defaultWeights,
   linearBaseline,

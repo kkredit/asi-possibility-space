@@ -6,10 +6,8 @@ import {
   doomMass,
   flourishingMass,
   getEvaluator,
-  reconcileJoint,
 } from '@engine/index';
-import { deriveCredences } from '@engine/derive';
-import type { SharedBeliefs } from '@shell/urlBeliefs';
+import { sharedWorld, type SharedBeliefs } from '@shell/urlBeliefs';
 
 /**
  * ============================================================================
@@ -80,15 +78,9 @@ export interface PreviewOutcome {
 
 /** Run the model on a shared belief set exactly as the app does on load. */
 export function outcomeFor(shared: SharedBeliefs): PreviewOutcome {
-  const stated = { ...dataset.baselineCredences, ...shared.credences };
-  const credences =
-    shared.alignmentMode === 'derived' ? deriveCredences(dataset, stated, shared.subCredences) : stated;
-  const evaluator = getEvaluator('cached'); // shared links don't carry evaluator id today; cached is the reference
-  const joint =
-    shared.probabilityModel === 'bayesNet' && dataset.bayesNet
-      ? reconcileJoint(dataset.bayesNet, dataset.factors, credences, credences).probability
-      : undefined;
-  const a = analyze(dataset, credences, shared.weights, evaluator, {}, joint);
+  const world = sharedWorld(shared);
+  // Shared links carry no evaluator id; the hand-reasoned surface is the reference.
+  const a = analyze(dataset, world.credences, shared.weights, getEvaluator('cached'), {}, world.joint);
   return {
     ev: a.ev,
     pDoom: doomMass(a.scenarios),

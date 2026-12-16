@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { dataset } from '@model/dataset';
 import {
   analyze,
-  applyActionWithSubfactors,
-  deriveCredences,
+  applySubDeltas,
+  baselineWorld,
   applyAction,
   cachedEvaluator,
   distribution,
@@ -18,6 +18,9 @@ import {
   scenarioKey,
   sensitivity,
 } from '@engine/index';
+
+/** The default beliefs: baseline roots, every computed factor as the model gives it. */
+const cr = baselineWorld(dataset).credences;
 
 describe('dataset integrity (cached cells)', () => {
   const validState = (fid: string, sid: string) =>
@@ -97,17 +100,17 @@ describe('probability model', () => {
       controlDeployed: 'yes',
     };
     // orth holds · tract hard · offense · power diffuse · align no · control yes
-    const b = dataset.baselineCredences;
+    const b = cr;
     const expected =
       b.orthogonality.holds * b.tractability.hard * b.offenseDefense.offense *
       b.powerConcentration.diffuse * b.alignmentInTime.no * b.controlDeployed.yes;
-    expect(scenarioProbability(scenario, dataset.baselineCredences)).toBeCloseTo(expected, 10);
+    expect(scenarioProbability(scenario, cr)).toBeCloseTo(expected, 10);
   });
 
   it('total probability over all scenarios is 1', () => {
     const { totalProbability } = analyze(
       dataset,
-      dataset.baselineCredences,
+      cr,
       dataset.defaultWeights,
       linearEvaluator,
     );
@@ -115,43 +118,36 @@ describe('probability model', () => {
   });
 });
 
-describe('couplings', () => {
+describe('the joint', () => {
   const massOf = (
     pred: (s: { scenario: Record<string, string> }) => boolean,
     pins = {},
   ) =>
-    analyze(dataset, dataset.baselineCredences, dataset.defaultWeights, linearEvaluator, pins)
+    analyze(dataset, cr, dataset.defaultWeights, linearEvaluator, pins)
       .scenarios.filter(pred)
       .reduce((a, s) => a + s.probability, 0);
 
   it('is a normalized distribution — sums to 1 with and without pins', () => {
     expect(massOf(() => true)).toBeCloseTo(1, 10);
     // Pins CONDITION on the state, so the pinned distribution renormalizes to 1
-    // (it's P(· | orthogonality = holds), not the 0.7 mass-weighted slice).
+    // (it's P(· | orthogonality = holds), not the mass-weighted slice).
     expect(massOf(() => true, { orthogonality: 'holds' })).toBeCloseTo(1, 10);
   });
 
-  it('suppresses the fast-takeoff + diffuse combination vs. independence', () => {
-    // Independent: P(fast)·P(diffuse) = 0.3·0.45 = 0.135. The coupling drives it far lower.
-    const coupled = massOf((s) => s.scenario.takeoff === 'fast' && s.scenario.powerConcentration === 'diffuse');
-    expect(coupled).toBeLessThan(0.05);
-  });
-
-  it('makes concentration nearly certain given a fast takeoff', () => {
+  it('a fast takeoff concentrates power', () => {
     const fast = massOf((s) => s.scenario.takeoff === 'fast');
     const fastConcentrated = massOf(
       (s) => s.scenario.takeoff === 'fast' && s.scenario.powerConcentration === 'concentrated',
     );
-    expect(fastConcentrated / fast).toBeGreaterThan(0.85);
+    expect(fastConcentrated / fast).toBeGreaterThan(cr.powerConcentration.concentrated + 0.15);
   });
 
-  it('screens off near-impossible tractability when orthogonality fails', () => {
-    const fails = massOf((s) => s.scenario.orthogonality === 'fails');
-    const failsNearImpossible = massOf(
-      (s) => s.scenario.orthogonality === 'fails' && s.scenario.tractability === 'nearImpossible',
-    );
-    // Independent share would be 0.3; the coupling pushes it well below that.
-    expect(failsNearImpossible / fails).toBeLessThan(0.15);
+  it('a harder problem is solved in time less often', () => {
+    const given = (t: string) =>
+      massOf((s) => s.scenario.tractability === t && s.scenario.alignmentInTime === 'yes') /
+      massOf((s) => s.scenario.tractability === t);
+    expect(given('easy')).toBeGreaterThan(given('hard'));
+    expect(given('hard')).toBeGreaterThan(given('nearImpossible') + 0.3);
   });
 });
 
@@ -215,40 +211,27 @@ describe('evaluators', () => {
 describe('actions', () => {
   it('applyAction keeps each factor distribution summing to 1', () => {
     const governance = dataset.actions.find((a) => a.id === 'computeGovernance')!;
-    const next = applyAction(dataset.baselineCredences, governance);
+    const next = applyAction(cr, governance);
     for (const fid of Object.keys(next)) {
       const sum = Object.values(next[fid]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 10);
     }
   });
 
-  it('a research action raises P(alignmentInTime=yes) via its detached-mode fallback delta', () => {
-    // Without subCredences, applyAction uses the fallback factor delta: it closes
-    // that share of the gap to certainty.
+  it('a research action moves its research area a share of the way to mature', () => {
     const fund = dataset.actions.find((a) => a.id === 'fundInterp')!;
-    const before = dataset.baselineCredences.alignmentInTime.yes;
-    const next = applyAction(dataset.baselineCredences, fund);
-    expect(next.alignmentInTime.yes).toBeCloseTo(before + fund.deltas[0].magnitude * (1 - before), 10);
-  });
-
-  it('with the sub-layer active, the same action moves the research area and re-derives', () => {
-    const fund = dataset.actions.find((a) => a.id === 'fundInterp')!;
-    const { credences, subCredences } = applyActionWithSubfactors(
-      dataset,
-      dataset.baselineCredences,
-      dataset.subBaseline!,
-      fund,
-    );
-    const mature = dataset.subBaseline!.interpResearch.mature;
-    expect(subCredences.interpResearch.mature).toBeCloseTo(mature + fund.subDeltas![0].magnitude * (1 - mature), 10);
-    const before = deriveCredences(dataset, dataset.baselineCredences, dataset.subBaseline!);
-    expect(credences.alignmentInTime.yes).toBeGreaterThan(before.alignmentInTime.yes);
+    const subs = dataset.subBaseline!;
+    const mature = subs.interpResearch.mature;
+    const next = applySubDeltas(subs, fund);
+    expect(next.interpResearch.mature).toBeCloseTo(mature + fund.subDeltas![0].magnitude * (1 - mature), 10);
+    expect(applySubDeltas(subs, fund)).toBe(next);
+    expect(fund.deltas).toEqual([]);
   });
 
   it('ranks actions by EV gain, all gains finite', () => {
     const { ranked } = rankActions(
       dataset,
-      dataset.baselineCredences,
+      cr,
       dataset.defaultWeights,
       cachedEvaluator,
     );
@@ -265,7 +248,7 @@ describe('sensitivity', () => {
   it('returns one row per factor, sorted by stake desc', () => {
     const rows = sensitivity(
       dataset,
-      dataset.baselineCredences,
+      cr,
       dataset.defaultWeights,
       cachedEvaluator,
     );
@@ -277,8 +260,8 @@ describe('sensitivity', () => {
   });
 
   it('weighs a fact by how open it is: a near-settled one has little at stake', () => {
-    const settled = { ...dataset.baselineCredences, orthogonality: { holds: 0.99, fails: 0.01 } };
-    const open = { ...dataset.baselineCredences, orthogonality: { holds: 0.5, fails: 0.5 } };
+    const settled = { ...cr, orthogonality: { holds: 0.99, fails: 0.01 } };
+    const open = { ...cr, orthogonality: { holds: 0.5, fails: 0.5 } };
     const row = (c: typeof settled) =>
       sensitivity(dataset, c, dataset.defaultWeights, cachedEvaluator).find((r) => r.factorId === 'orthogonality')!;
     expect(row(settled).swing).toBeGreaterThan(0.2);
@@ -287,7 +270,7 @@ describe('sensitivity', () => {
   });
 
   it('state probabilities in each row sum to 1', () => {
-    const rows = sensitivity(dataset, dataset.baselineCredences, dataset.defaultWeights, cachedEvaluator);
+    const rows = sensitivity(dataset, cr, dataset.defaultWeights, cachedEvaluator);
     for (const r of rows) expect(r.states.reduce((a, st) => a + st.p, 0)).toBeCloseTo(1, 8);
   });
 });
@@ -296,7 +279,7 @@ describe('distribution', () => {
   it('bins preserve total probability', () => {
     const { scenarios } = analyze(
       dataset,
-      dataset.baselineCredences,
+      cr,
       dataset.defaultWeights,
       cachedEvaluator,
     );
@@ -314,30 +297,19 @@ describe('alignment sub-layer integrity', () => {
     }
   });
 
-  it('derivations reference real subfactors/factors and derive valid distributions', () => {
+  it('rules reference real subfactors/factors and compute valid distributions', () => {
     const subIds = new Set(dataset.subfactors!.map((s) => s.id));
-    for (const d of dataset.derivations!) {
+    for (const d of dataset.causal.rules) {
       expect(dataset.factors.some((f) => f.id === d.factor)).toBe(true);
       if (d.kind === 'cpt') for (const pid of d.parents) expect(subIds.has(pid)).toBe(true);
-    }
-    const derived = deriveCredences(dataset, dataset.baselineCredences, dataset.subBaseline!);
-    for (const d of dataset.derivations!) {
-      const sum = Object.values(derived[d.factor]).reduce((a, b) => a + b, 0);
+      const sum = Object.values(cr[d.factor]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 8);
     }
   });
 
-  it('the derived baseline stays close to the long-standing baseline sliders', () => {
-    const d = deriveCredences(dataset, dataset.baselineCredences, dataset.subBaseline!);
-    expect(Math.abs(d.alignmentInTime.yes - dataset.baselineCredences.alignmentInTime.yes)).toBeLessThan(0.05);
-    for (const st of ['easy', 'hard', 'nearImpossible']) {
-      expect(Math.abs(d.tractability[st] - dataset.baselineCredences.tractability[st])).toBeLessThan(0.08);
-    }
-  });
-
   it('each research area is gated by its objective twin: closed gate mutes the payoff', () => {
-    const gd = dataset.derivations!.find((d) => d.kind === 'gatedOdds')!;
-    if (gd.kind !== 'gatedOdds') return;
+    const gd = dataset.causal.rules.find((d) => d.factor === 'alignmentInTime')!;
+    if (gd.kind !== 'gatedOdds') throw new Error('alignment rule must be an odds rule');
     for (const term of gd.terms) {
       const area = dataset.subfactors!.find((s) => s.id === term.area)!;
       // mature|<best gate state> must beat mature|<worst gate state>

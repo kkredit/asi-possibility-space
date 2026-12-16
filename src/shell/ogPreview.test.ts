@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { dataset } from '@model/dataset';
+import { baselineWorld } from '@engine/causal';
 import { bannerSvg, outcomeFor, previewMetaFor } from '@shell/ogPreview';
 import { decodeBeliefs, encodeBeliefs, type SharedBeliefs } from '@shell/urlBeliefs';
 
-const doomerLink = (): SharedBeliefs => ({
-  credences: { ...dataset.baselineCredences, orthogonality: { holds: 0.97, fails: 0.03 } },
+const base = baselineWorld(dataset);
+const link = (credences: Partial<typeof base.credences> = {}, overrides: string[] = []): SharedBeliefs => ({
+  credences: { ...base.credences, ...credences } as typeof base.credences,
   subCredences: structuredClone(dataset.subBaseline!),
   weights: dataset.defaultWeights,
-  probabilityModel: 'bayesNet',
-  alignmentMode: 'derived',
+  overrides,
 });
+const doomerLink = () => link({ orthogonality: { holds: 0.999, fails: 0.001 }, deception: { deceptive: 0.95, faithful: 0.05 } });
 
 describe('social preview logic (dormant until real hosting)', () => {
   it('general meta names the site and carries no numbers', () => {
@@ -26,22 +28,14 @@ describe('social preview logic (dormant until real hosting)', () => {
     expect(m.description).toMatch(/p\(flourishing\) \d+%/);
   });
 
-  it('outcome honors the shared probability model (net differs from independence)', () => {
-    const net = outcomeFor(doomerLink());
-    const indep = outcomeFor({ ...doomerLink(), probabilityModel: 'independence' });
-    expect(net.pDoom).not.toBeCloseTo(indep.pDoom, 3);
-    // A doom-leaning link (orthogonality holds ↑) reads above the baseline link.
-    const baseline = outcomeFor({ ...doomerLink(), credences: { ...dataset.baselineCredences } });
-    expect(net.pDoom).toBeGreaterThan(baseline.pDoom);
+  it('a doom-leaning link reads above the baseline link', () => {
+    expect(outcomeFor(doomerLink()).pDoom).toBeGreaterThan(outcomeFor(link()).pDoom + 0.05);
   });
 
-  it('outcome honors derived vs direct alignment mode', () => {
-    const shared = doomerLink();
-    const derivedEv = outcomeFor(shared).ev;
-    const directEv = outcomeFor({ ...shared, alignmentMode: 'direct' }).ev;
-    // Deriving re-computes tractability/alignment-in-time from the sub-credences,
-    // so the two modes generally disagree for a non-baseline link.
-    expect(derivedEv).not.toBeCloseTo(directEv, 6);
+  it('outcome honors a flagged override and ignores an unflagged computed value', () => {
+    const lowControl = { controlDeployed: { yes: 0.02, no: 0.98 } };
+    expect(outcomeFor(link(lowControl)).ev).toBeCloseTo(outcomeFor(link()).ev, 10);
+    expect(outcomeFor(link(lowControl, ['controlDeployed'])).ev).toBeLessThan(outcomeFor(link()).ev - 0.005);
   });
 
   it('a decoded #beliefs= link round-trips into a coherent preview', () => {

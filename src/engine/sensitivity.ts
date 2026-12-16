@@ -1,6 +1,7 @@
 import type { Credences, Dataset, Evaluator, FactorKind, Scenario, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
-import { doJoint, independenceJoint } from '@engine/intervene';
+import { worldFor } from '@engine/causal';
+import { doJoint } from '@engine/intervene';
 import type { Pins } from '@engine/scenarios';
 
 /** One state of a tornado row: the EV if the factor took it, and how likely it is now. */
@@ -85,10 +86,10 @@ export function sensitivity(
   weights: ValueVector,
   evaluator: Evaluator,
   pins: Pins = {},
-  /** The joint to read (e.g. the Bayes-net joint). Defaults to independence × couplings. */
+  /** The joint to read. Defaults to the world whose marginals are `credences`. */
   jointProbability?: (s: Scenario) => number,
 ): SensitivityRow[] {
-  const base = jointProbability ?? independenceJoint(dataset, credences);
+  const base = jointProbability ?? worldFor(dataset, credences).joint;
   const now = analyze(dataset, credences, weights, evaluator, pins, base);
   const rows: SensitivityRow[] = [];
 

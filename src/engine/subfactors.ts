@@ -1,19 +1,31 @@
 import type { Credences, Dataset, Evaluator, SubCredences, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
-import { deriveCredences } from '@engine/derive';
-import { independenceJoint, shiftJoint } from '@engine/intervene';
-import type { MakeJoint } from '@engine/conditions';
+import { revisable, type MakeJoint } from '@engine/causal';
 import type { Pins } from '@engine/scenarios';
 import { sensitivityRow, type SensitivityRow } from '@engine/sensitivity';
 
+// Point-mass copies of a sub-belief set, kept per source object so the compiled
+// model for each is reused across renders.
+const pinnedSubs = new WeakMap<SubCredences, Map<string, SubCredences>>();
+function withSubPinned(dataset: Dataset, subCredences: SubCredences, subId: string, stateId: string): SubCredences {
+  let per = pinnedSubs.get(subCredences);
+  if (!per) pinnedSubs.set(subCredences, (per = new Map()));
+  const key = `${subId}=${stateId}`;
+  let out = per.get(key);
+  if (!out) {
+    const sf = dataset.subfactors!.find((x) => x.id === subId)!;
+    out = { ...subCredences, [subId]: Object.fromEntries(sf.states.map((s) => [s.id, s.id === stateId ? 1 : 0])) };
+    per.set(key, out);
+  }
+  return out;
+}
+
 /**
- * Tornado rows for the subfactors: pin each sub-state (point mass), re-derive the
- * parents, and record the EV range — the same read as the factor tornado, with the
- * same split by kind. An OBJECTIVE subfactor is something you learn, so the
- * re-derived parent marginals are taken as new beliefs (re-raked via `makeJoint`
- * under the Bayes-net model). An INFLUENCEABLE one is a research effort you move,
- * so the change it makes to the parents is applied as an intervention on the
- * current joint, matching how the research actions are scored.
+ * Tornado rows for the subfactors: set each sub-belief to each of its states and
+ * record the EV range, the same read as the factor tornado. Sub-beliefs are roots
+ * of the causal model, so learning one (objective) and moving one (a research
+ * effort) are the same computation: the change flows through the rules to the
+ * factors it causes, with every base-rate override held fixed.
  */
 export function subfactorSensitivity(
   dataset: Dataset,
@@ -26,26 +38,15 @@ export function subfactorSensitivity(
 ): SensitivityRow[] {
   if (!dataset.subfactors?.length) return [];
   const rows: SensitivityRow[] = [];
-  const base = makeJoint?.(credences) ?? independenceJoint(dataset, credences);
-  const evNow = analyze(dataset, credences, weights, evaluator, pins, base).ev;
+  const joint = makeJoint ?? revisable(dataset, credences, subCredences);
+  const evNow = analyze(dataset, credences, weights, evaluator, pins, joint(credences, subCredences)).ev;
   for (const sf of dataset.subfactors) {
-    const states = sf.states.map((st) => {
-      const pinned: SubCredences = {
-        ...subCredences,
-        [sf.id]: Object.fromEntries(sf.states.map((s) => [s.id, s.id === st.id ? 1 : 0])),
-      };
-      const derived = deriveCredences(dataset, credences, pinned);
-      const joint =
-        sf.kind === 'objective'
-          ? makeJoint?.(derived) ?? independenceJoint(dataset, derived)
-          : shiftJoint(dataset, base, credences, derived);
-      return {
-        stateId: st.id,
-        label: st.label,
-        p: subCredences[sf.id]?.[st.id] ?? 0,
-        ev: analyze(dataset, derived, weights, evaluator, pins, joint).ev,
-      };
-    });
+    const states = sf.states.map((st) => ({
+      stateId: st.id,
+      label: st.label,
+      p: subCredences[sf.id]?.[st.id] ?? 0,
+      ev: analyze(dataset, credences, weights, evaluator, pins, joint(credences, withSubPinned(dataset, subCredences, sf.id, st.id))).ev,
+    }));
     rows.push(sensitivityRow(sf.id, sf.label, sf.kind, states, evNow));
   }
   return rows.sort((a, b) => b.stake - a.stake);

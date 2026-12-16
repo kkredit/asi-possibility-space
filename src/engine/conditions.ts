@@ -13,18 +13,8 @@ import type {
 } from '@model/types';
 import { analyze } from '@engine/analyze';
 import { actionJoint, withMarginal } from '@engine/actions';
-import { independenceJoint } from '@engine/intervene';
+import { worldFor, type MakeJoint } from '@engine/causal';
 import { scenarioKey, type Pins } from '@engine/scenarios';
-
-/**
- * A joint FACTORY: given a credence set, return its joint P(scenario). The tools
- * below perturb credences (sweeping a marginal, applying an action), so they can't
- * reuse a precomputed joint — under the Bayes-net probability model each perturbed
- * set must be re-raked. In independence mode pass nothing (analyze falls back to
- * credences × couplings). Wired from the shell as
- * `(c) => reconcileJoint(net, factors, c, c).probability`.
- */
-export type MakeJoint = (credences: Credences) => (s: Scenario) => number;
 
 /**
  * Conditional contrast — "under what conditions is choice X favorable?"
@@ -518,7 +508,7 @@ function computeActionWorlds(
   makeJoint?: MakeJoint,
 ): { worlds: ActionWorld[]; condIds: FactorId[] } {
   const condIds = conditionFactorIds(dataset, given);
-  const baseJoint = makeJoint?.(credences) ?? independenceJoint(dataset, credences);
+  const baseJoint = makeJoint?.(credences) ?? worldFor(dataset, credences, subCredences).joint;
   const scenarios = analyze(dataset, credences, weights, evaluator, given, baseJoint).scenarios;
   const probByKey: Record<string, number> = {};
   const pinsByKey: Record<string, Pins> = {};
@@ -536,7 +526,7 @@ function computeActionWorlds(
   // analyze's pins is the action's effect within that world.
   const shifted = dataset.actions.map((a) => ({
     id: a.id,
-    joint: actionJoint(dataset, baseJoint, credences, a, subCredences),
+    joint: actionJoint(dataset, baseJoint, credences, a, subCredences, makeJoint),
   }));
   const worlds: ActionWorld[] = [];
   for (const key of Object.keys(probByKey)) {

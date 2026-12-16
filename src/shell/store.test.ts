@@ -2,79 +2,85 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBeliefs } from '@shell/store';
 import { presets } from '@model/presets';
 import { dataset } from '@model/dataset';
-import { analyze, cachedEvaluator, enumerateScenarios, scenarioKey } from '@engine/index';
+import { analyze, baselineWorld, cachedEvaluator, doomMass, enumerateScenarios, jointMarginals } from '@engine/index';
 import { encodeBeliefs } from '@shell/urlBeliefs';
 
 const s = () => useBeliefs.getState();
+const preset = (id: string) => presets.find((p) => p.id === id)!;
 
 afterEach(() => s().reset());
 
-describe('belief store — probability model', () => {
-  it('defaults to the Bayes net with a joint ready', () => {
-    expect(s().probabilityModel).toBe('bayesNet');
-    expect(typeof s().bayesProbability).toBe('function');
+describe('belief store — the causal world', () => {
+  it('starts at the baseline: roots as authored, every computed factor from the model', () => {
+    expect(s().tilts).toEqual({});
+    expect(s().credences).toEqual(baselineWorld(dataset).credences);
+    const total = enumerateScenarios(dataset.factors).reduce((a, sc) => a + s().world.joint(sc), 0);
+    expect(total).toBeCloseTo(1, 10);
   });
 
-  it('can switch to independence (opt-out) and drop the joint', () => {
-    s().setProbabilityModel('independence');
-    expect(s().probabilityModel).toBe('independence');
-    expect(s().bayesProbability).toBeNull();
+  it('credences are always the marginals of the joint', () => {
+    s().applyPreset('kokotajlo');
+    s().setCredence('takeoff', 'fast', 0.7);
+    s().setSubCredence('interpResearch', 'mature', 0.6);
+    const m = jointMarginals(dataset, s().world.joint);
+    for (const f of dataset.factors) for (const st of f.states) expect(m[f.id][st.id]).toBeCloseTo(s().credences[f.id][st.id], 8);
   });
 
-  it('switching to Bayes net builds a joint that sums to 1 over the space', () => {
-    s().setProbabilityModel('bayesNet');
-    expect(s().probabilityModel).toBe('bayesNet');
-    const jp = s().bayesProbability!;
-    expect(typeof jp).toBe('function');
-    const total = enumerateScenarios(dataset.factors).reduce((a, sc) => a + jp(sc), 0);
-    expect(total).toBeCloseTo(1, 8);
+  it('moving a root moves the computed factors that depend on it', () => {
+    const before = s().credences;
+    s().setCredence('takeoff', 'fast', 0.9);
+    expect(s().credences.takeoff.fast).toBeCloseTo(0.9, 10);
+    expect(s().credences.alignmentInTime.yes).toBeLessThan(before.alignmentInTime.yes - 0.03);
+    expect(s().credences.powerConcentration.concentrated).toBeGreaterThan(before.powerConcentration.concentrated + 0.1);
+    expect(s().credences.tractability.easy).toBeCloseTo(before.tractability.easy, 10);
+    expect(s().tilts).toEqual({});
   });
 
-  it('the net joint matches the current credence marginals (reflects beliefs)', () => {
+  it('moving a sub-belief moves its parents', () => {
+    const before = s().credences;
+    s().setSubCredence('corrigibility', 'antiNatural', 0.9);
+    expect(s().credences.tractability.nearImpossible).toBeGreaterThan(before.tractability.nearImpossible + 0.1);
+    expect(s().credences.alignmentInTime.yes).toBeLessThan(before.alignmentInTime.yes);
+  });
+
+  it('setting a computed factor overrides its base rate, and it still follows its causes', () => {
+    s().setCredence('controlDeployed', 'yes', 0.2);
+    expect(s().credences.controlDeployed.yes).toBeCloseTo(0.2, 6);
+    expect(Object.keys(s().tilts)).toEqual(['controlDeployed']);
+    s().setCredence('takeoff', 'slow', 0.9);
+    expect(s().credences.controlDeployed.yes).toBeGreaterThan(0.2 + 0.02);
+  });
+
+  it('clearOverride returns the factor to what the model computes', () => {
+    const computed = s().credences.controlDeployed.yes;
+    s().setCredence('controlDeployed', 'yes', 0.9);
+    s().clearOverride('controlDeployed');
+    expect(s().tilts).toEqual({});
+    expect(s().credences.controlDeployed.yes).toBeCloseTo(computed, 10);
+  });
+
+  it('a preset loads its stated computed factors as overrides', () => {
     s().applyPreset('yampolskiy');
-    s().setProbabilityModel('bayesNet');
-    const jp = s().bayesProbability!;
-    const cr = s().credences;
-    // Marginalize the net joint for a couple of factors; should equal the credences.
-    const marg: Record<string, number> = {};
-    for (const sc of enumerateScenarios(dataset.factors)) {
-      marg[`orthogonality:${sc.orthogonality}`] = (marg[`orthogonality:${sc.orthogonality}`] ?? 0) + jp(sc);
-      marg[`alignmentInTime:${sc.alignmentInTime}`] = (marg[`alignmentInTime:${sc.alignmentInTime}`] ?? 0) + jp(sc);
+    const stated = preset('yampolskiy').credences;
+    for (const f of ['tractability', 'alignmentInTime', 'controlDeployed', 'powerConcentration'] as const) {
+      for (const [st, v] of Object.entries(stated[f]!)) expect(s().credences[f][st]).toBeCloseTo(v, 5);
     }
-    expect(marg['orthogonality:holds']).toBeCloseTo(cr.orthogonality.holds, 4);
-    expect(marg['alignmentInTime:no']).toBeCloseTo(cr.alignmentInTime.no, 4);
+    expect(s().credences.orthogonality).toEqual(stated.orthogonality);
+    const a = analyze(dataset, s().credences, s().weights, cachedEvaluator, {}, s().world.joint);
+    expect(doomMass(a.scenarios)).toBeGreaterThan(0.9);
   });
 
-  it('net mode reflects the loaded preset (a doomer keeps high doom mass)', () => {
-    s().applyPreset('yampolskiy');
-    s().setProbabilityModel('bayesNet');
-    const jp = s().bayesProbability!;
-    const key = (sc: Parameters<typeof jp>[0]) => scenarioKey(sc);
-    void key;
-    const a = analyze(dataset, s().credences, s().weights, cachedEvaluator, {}, jp);
-    const doom = a.scenarios.reduce((m, sc) => m + (sc.value.survival < -0.5 ? sc.probability : 0), 0);
-    expect(doom).toBeGreaterThan(0.8); // not the ~baseline value it showed before the fix
-  });
-
-  it('reset returns to the Bayes-net default baseline', () => {
-    s().setProbabilityModel('independence');
-    s().reset();
-    expect(s().probabilityModel).toBe('bayesNet');
-    expect(typeof s().bayesProbability).toBe('function');
-  });
-
-  it('applying a preset preserves the active model and recomputes the joint', () => {
-    s().setProbabilityModel('bayesNet');
+  it('a hand edit leaves preset mode; reset returns to the baseline', () => {
     s().applyPreset(presets[0].id);
-    expect(s().probabilityModel).toBe('bayesNet');
-    expect(typeof s().bayesProbability).toBe('function');
     expect(s().activePresetId).toBe(presets[0].id);
+    s().setCredence('takeoff', 'fast', 0.5);
+    expect(s().activePresetId).toBeNull();
+    s().reset();
+    expect(s().credences).toEqual(baselineWorld(dataset).credences);
+    expect(s().browsing).toBe(true);
   });
 
-  it('initial state from a #preset= URL rakes the joint to the preset, not the baseline', async () => {
-    // Regression: the initial bayesProbability used to be built from the BASELINE
-    // credences even when a #preset= link overrode them, so a shared Bayes-net link
-    // rendered the wrong EV/p(doom). Boot a fresh store with a stubbed window.
+  it('initial state from a #preset= URL is that preset’s world, not the baseline', async () => {
     vi.resetModules();
     vi.stubGlobal('window', {
       location: { hash: '#preset=yampolskiy', href: 'https://example.test/#preset=yampolskiy' },
@@ -84,33 +90,25 @@ describe('belief store — probability model', () => {
       const { useBeliefs: freshStore } = await import('@shell/store');
       const st = freshStore.getState();
       expect(st.activePresetId).toBe('yampolskiy');
-      const jp = st.bayesProbability!;
-      expect(typeof jp).toBe('function');
-      // The joint's orthogonality marginal must match the PRESET (0.99), not baseline (0.8).
-      let holds = 0;
-      for (const sc of enumerateScenarios(dataset.factors)) {
-        if (sc.orthogonality === 'holds') holds += jp(sc);
-      }
-      expect(holds).toBeCloseTo(st.credences.orthogonality.holds, 4);
-      expect(holds).toBeGreaterThan(0.95);
+      const m = jointMarginals(dataset, st.world.joint);
+      expect(m.orthogonality.holds).toBeCloseTo(preset('yampolskiy').credences.orthogonality!.holds, 8);
+      expect(m.orthogonality.holds).toBeGreaterThan(0.95);
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();
     }
   });
 
-  it('initial state from a #beliefs= URL restores a full custom belief set', async () => {
-    // Mint a custom link (doom-leaning orthogonality, custom weights, direct mode),
-    // then boot a fresh store against it.
-    const custom = {
-      credences: structuredClone(dataset.baselineCredences),
-      subCredences: structuredClone(dataset.subBaseline!),
+  it('initial state from a #beliefs= URL restores a custom belief set and its overrides', async () => {
+    s().setCredence('orthogonality', 'holds', 0.97);
+    s().setCredence('controlDeployed', 'yes', 0.15);
+    const computedAlign = s().credences.alignmentInTime.yes;
+    const encoded = encodeBeliefs({
+      credences: s().credences,
+      subCredences: s().subCredences,
       weights: { survival: 0.5, agency: 0.1, suffering: 0.25, flourishing: 0.15 },
-      probabilityModel: 'independence' as const,
-      alignmentMode: 'direct' as const,
-    };
-    custom.credences.orthogonality = { holds: 0.97, fails: 0.03 };
-    const encoded = encodeBeliefs(custom);
+      overrides: Object.keys(s().tilts),
+    });
 
     vi.resetModules();
     vi.stubGlobal('window', {
@@ -121,11 +119,12 @@ describe('belief store — probability model', () => {
       const { useBeliefs: freshStore } = await import('@shell/store');
       const st = freshStore.getState();
       expect(st.activePresetId).toBeNull();
-      expect(st.probabilityModel).toBe('independence');
-      expect(st.alignmentMode).toBe('direct');
       expect(st.credences.orthogonality.holds).toBeCloseTo(0.97, 3);
       expect(st.weights.survival).toBeCloseTo(0.5, 3);
-      expect(st.bayesProbability).toBeNull();
+      expect(Object.keys(st.tilts)).toEqual(['controlDeployed']);
+      expect(st.credences.controlDeployed.yes).toBeCloseTo(0.15, 3);
+      // Not flagged as an override, so recomputed (to full precision) by the model.
+      expect(st.credences.alignmentInTime.yes).toBeCloseTo(computedAlign, 3);
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();

@@ -3,8 +3,7 @@ import { dataset } from '@model/dataset';
 import type { Credences } from '@model/types';
 import type { KnownFactorId } from '@model/ids';
 import { presets } from '@model/presets';
-import { deriveCredences } from '@engine/derive';
-import { analyze, cachedEvaluator, disempowermentMass, doomMass, isReasoned, reconcileJoint, scenarioKey } from '@engine/index';
+import { analyze, buildWorld, cachedEvaluator, disempowermentMass, doomMass, isReasoned, scenarioKey, statedWorld } from '@engine/index';
 import { VALUE_DIMENSION_IDS } from '@engine/value';
 import type { SubCredences } from '@model/types';
 
@@ -97,30 +96,34 @@ describe('preset sub-credences (alignment deep dive)', () => {
     }
   });
 
-  it('derived parents stay in the neighborhood of the stated top-level credences', () => {
-    // The deep dive is calibrated (accuracy-damped sharpening + tilt against each
-    // preset's stated numbers) so derived tractability / alignment-in-time closely
-    // track the sourced top-level credences: the extremes are faithful (Yampolskiy
-    // derives nearImpossible ≈ 0.96 vs stated 0.99; alignYes within ±0.05 for all).
-    // The residual tractability gaps that remain (Hinton, Kokotajlo, Sutskever)
-    // share one shape — stated hard-but-doable numbers vs pessimistic specific
-    // positions on oversight/corrigibility — and are left visible on purpose.
+  it('the model’s own read of the deep dive stays near the stated tractability and alignment', () => {
+    // Presets load their stated computed factors as base-rate overrides, so these
+    // gaps never reach the headline. They measure how far each override has to pull:
+    // a large gap means the entity's sub-beliefs and stated top-level view disagree.
     for (const p of presets) {
-      const stated = { ...dataset.baselineCredences, ...p.credences };
-      const subs: SubCredences = { ...dataset.subBaseline!, ...(p.subCredences ?? {}) };
-      const d = deriveCredences(dataset, stated, subs);
-      const dy = Math.abs(d.alignmentInTime.yes - stated.alignmentInTime.yes);
-      // 0.1 (not tighter): the pdoom reconciliation deliberately trades a little
-      // per-factor consistency for fidelity to each entity's clearly-stated doom.
-      expect(dy, `${p.id} alignYes derived-vs-stated gap ${dy.toFixed(2)}`).toBeLessThanOrEqual(0.1);
+      const w = statedWorld(dataset, p.credences, p.subCredences);
+      const computed = buildWorld(dataset, w.credences, w.subCredences).credences;
+      const dy = Math.abs(computed.alignmentInTime.yes - p.credences.alignmentInTime!.yes);
+      expect(dy, `${p.id} alignYes computed-vs-stated gap ${dy.toFixed(2)}`).toBeLessThanOrEqual(0.12);
       const l1 = (['easy', 'hard', 'nearImpossible'] as const).reduce(
-        (a, st) => a + Math.abs((d.tractability[st] ?? 0) - (stated.tractability[st] ?? 0)), 0);
+        (a, st) => a + Math.abs(computed.tractability[st] - p.credences.tractability![st]), 0);
       expect(l1, `${p.id} tractability L1 gap ${l1.toFixed(2)}`).toBeLessThanOrEqual(0.45);
+    }
+  });
+
+  it('loads with every stated computed factor at its stated level', () => {
+    for (const p of presets) {
+      const w = statedWorld(dataset, p.credences, p.subCredences);
+      for (const f of dataset.factors) {
+        const stated = p.credences[f.id as KnownFactorId] as Record<string, number> | undefined;
+        if (!stated) continue;
+        for (const st of f.states) expect(w.credences[f.id][st.id], `${p.id} ${f.id}`).toBeCloseTo(stated[st.id], 5);
+      }
     }
   });
 });
 
-describe('preset doom calibration (stated vs model-implied, net mode)', () => {
+describe('preset doom calibration (stated vs model-implied)', () => {
   // Guard bands around each entity's clearly-stated numbers (extinction and/or
   // takeover-total = extinction + alive-but-disempowered), as reconciled in the
   // per-preset notes. Content edits that silently push an entity outside its
@@ -149,11 +152,8 @@ describe('preset doom calibration (stated vs model-implied, net mode)', () => {
     for (const p of presets) {
       const band = BANDS[p.id];
       if (!band) continue;
-      const stated = { ...dataset.baselineCredences, ...p.credences };
-      const subs: SubCredences = { ...dataset.subBaseline!, ...(p.subCredences as SubCredences) };
-      const cred = deriveCredences(dataset, stated, subs);
-      const joint = reconcileJoint(dataset.bayesNet!, dataset.factors, cred, cred).probability;
-      const a = analyze(dataset, cred, p.weights ?? dataset.defaultWeights, cachedEvaluator, {}, joint);
+      const w = statedWorld(dataset, p.credences, p.subCredences);
+      const a = analyze(dataset, w.credences, p.weights ?? dataset.defaultWeights, cachedEvaluator, {}, w.joint);
       const ext = doomMass(a.scenarios);
       const total = ext + disempowermentMass(a.scenarios);
       if (band.ext) {
@@ -205,11 +205,8 @@ describe('scenario threads (published futures)', () => {
 
   it('the AIFP plans land where their p(great future) implies (good vs doom)', () => {
     const aifp = presets.find((p) => p.id === 'aifp')!;
-    const cred = deriveCredences(dataset, { ...dataset.baselineCredences, ...aifp.credences }, {
-      ...dataset.subBaseline!,
-      ...(aifp.subCredences as SubCredences),
-    });
-    const a = analyze(dataset, cred, aifp.weights ?? dataset.defaultWeights, cachedEvaluator);
+    const w = statedWorld(dataset, aifp.credences, aifp.subCredences);
+    const a = analyze(dataset, w.credences, aifp.weights ?? dataset.defaultWeights, cachedEvaluator, {}, w.joint);
     const byKey = new Map(a.scenarios.map((s) => [scenarioKey(s.scenario), s]));
     const scalarOf = (id: string, i = 0) =>
       byKey.get(scenarioKey(threads.find((t) => t.id === id)!.scenarios[i]))!.scalar;

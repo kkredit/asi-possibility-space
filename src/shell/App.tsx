@@ -13,7 +13,8 @@ import {
   fittedLinearEvaluator,
   getEvaluator,
   rankActions,
-  reconcileJoint,
+  reviseJoint,
+  type MakeJoint,
   scalarize,
   scenarioKey,
   zeroVector,
@@ -142,12 +143,8 @@ export function App() {
   const weights = useBeliefs((s) => s.weights);
   const evaluatorId = useBeliefs((s) => s.evaluatorId);
   const pins = useBeliefs((s) => s.pins);
-  const probabilityModel = useBeliefs((s) => s.probabilityModel);
-  const bayesProbability = useBeliefs((s) => s.bayesProbability);
-  const subCredencesState = useBeliefs((s) => s.subCredences);
-  const alignmentMode = useBeliefs((s) => s.alignmentMode);
-  // Sub-layer beliefs drive the research-area actions only while derived.
-  const subCredences = alignmentMode === 'derived' ? subCredencesState : undefined;
+  const subCredences = useBeliefs((s) => s.subCredences);
+  const world = useBeliefs((s) => s.world);
   const [tab, setTab] = useState(readUrlTab);
   const selectTab = (i: number) => {
     setTab(i);
@@ -165,21 +162,11 @@ export function App() {
   const isMobile = useMediaQuery(useTheme().breakpoints.down('md'));
 
   const evaluator = getEvaluator(evaluatorId);
-  // In Bayes-net mode the reconciled joint drives every analysis (it can't be
-  // factored back into independent marginals); in independence mode it's undefined
-  // and analyze falls back to the credences × couplings path.
-  const jointProbability = probabilityModel === 'bayesNet' ? bayesProbability ?? undefined : undefined;
-  const netMode = probabilityModel === 'bayesNet';
-  // Joint FACTORY for the conditions/threshold tools, which sweep a belief and so
-  // need the joint re-raked at each swept credence rather than a stale one. Undefined in independence mode (analyze falls back to
-  // credences × couplings). Memoized so the tools' single-render memos stay warm.
-  const makeJoint = useMemo(
-    () =>
-      netMode && dataset.bayesNet
-        ? (c: typeof credences) => reconcileJoint(dataset.bayesNet!, dataset.factors, c, c).probability
-        : undefined,
-    [netMode],
-  );
+  // The causal-model joint drives every analysis. The conditions and threshold
+  // tools sweep a belief, so they get a factory that revises this world instead:
+  // changed roots flow through the rules, base-rate overrides held fixed.
+  const jointProbability = world.joint;
+  const makeJoint = useMemo<MakeJoint>(() => (c, subs) => reviseJoint(dataset, world, c, subs), [world]);
 
   const analysis = useMemo(
     () => analyze(dataset, credences, weights, evaluator, pins, jointProbability),
@@ -224,8 +211,8 @@ export function App() {
   }, [weights, tab]);
   const actions = useMemo(() => {
     if (tab !== 1) return null;
-    return rankActions(dataset, credences, weights, evaluator, pins, subCredences, jointProbability);
-  }, [tab, credences, weights, evaluator, pins, subCredences, jointProbability]);
+    return rankActions(dataset, credences, weights, evaluator, pins, subCredences, jointProbability, makeJoint);
+  }, [tab, credences, weights, evaluator, pins, subCredences, jointProbability, makeJoint]);
   // The scatter plots a comparison model (x) against the hand-reasoned surface (y).
   // Comparing cached-vs-cached is a useless diagonal, so when cached is selected we
   // fall back to the fitted additive model — the honest null model.

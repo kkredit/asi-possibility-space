@@ -5,7 +5,7 @@ import type {
   Scenario,
   ValueVector,
 } from '@model/types';
-import { independenceJoint } from '@engine/intervene';
+import { worldFor } from '@engine/causal';
 import { enumerateScenarios, type Pins } from '@engine/scenarios';
 import { cachedEvaluator, isReasoned } from '@engine/evaluators';
 import { scalarize, VALUE_DIMENSION_IDS, zeroVector } from '@engine/value';
@@ -37,11 +37,11 @@ export function analyze(
   weights: ValueVector,
   evaluator: Evaluator,
   pins: Pins = {},
-  /** The joint P(scenario) to read, e.g. the Bayes-net joint. Sums to 1 over the
-   *  full space. Defaults to the independence × couplings joint of `credences`. */
+  /** The joint P(scenario) to read. Defaults to the causal-model world whose
+   *  marginals are `credences` (baseline sub-beliefs). */
   jointProbability?: (s: Scenario) => number,
 ): Analysis {
-  const joint = jointProbability ?? independenceJoint(dataset, credences);
+  const joint = jointProbability ?? worldFor(dataset, credences).joint;
   const scenarios = enumerateScenarios(dataset.factors, pins).map((scenario) => {
     const outcome = evaluator.evaluate(scenario, dataset) ?? { narrative: '', value: ZERO };
     return {

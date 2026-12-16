@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { dataset } from '@model/dataset';
-import { deriveCredences } from '@engine/derive';
-import { decodeBeliefs, encodeBeliefs, type SharedBeliefs } from '@shell/urlBeliefs';
+import { baselineWorld } from '@engine/causal';
+import { decodeBeliefs, encodeBeliefs, sharedWorld, type SharedBeliefs } from '@shell/urlBeliefs';
 
 const sample = (): SharedBeliefs => ({
-  credences: deriveCredences(dataset, structuredClone(dataset.baselineCredences), dataset.subBaseline!),
+  credences: structuredClone(baselineWorld(dataset).credences),
   subCredences: structuredClone(dataset.subBaseline!),
   weights: { survival: 0.4, agency: 0.15, suffering: 0.3, flourishing: 0.15 },
-  probabilityModel: 'bayesNet',
-  alignmentMode: 'derived',
+  overrides: ['controlDeployed'],
 });
 
 describe('shareable belief links', () => {
@@ -38,15 +37,23 @@ describe('shareable belief links', () => {
     for (const dim of ['survival', 'agency', 'suffering', 'flourishing'] as const) {
       expect(Math.abs(out.weights[dim] - b.weights[dim])).toBeLessThanOrEqual(0.0011);
     }
-    expect(out.probabilityModel).toBe('bayesNet');
-    expect(out.alignmentMode).toBe('derived');
+    expect(out.overrides).toEqual(['controlDeployed']);
   });
 
-  it('flags round-trip independently', () => {
-    const b = { ...sample(), probabilityModel: 'independence' as const, alignmentMode: 'direct' as const };
-    const out = decodeBeliefs(encodeBeliefs(b))!;
-    expect(out.probabilityModel).toBe('independence');
-    expect(out.alignmentMode).toBe('direct');
+  it('override flags round-trip for any set of factors', () => {
+    for (const overrides of [[], ['tractability', 'alignmentInTime'], ['takeoverSeverity', 'orthogonality']]) {
+      const out = decodeBeliefs(encodeBeliefs({ ...sample(), overrides }))!;
+      expect([...out.overrides].sort()).toEqual([...overrides].sort());
+    }
+  });
+
+  it('sharedWorld holds flagged overrides and recomputes the rest', () => {
+    const b = sample();
+    b.credences.controlDeployed = { yes: 0.12, no: 0.88 };
+    b.credences.alignmentInTime = { yes: 0.01, no: 0.99 };
+    const w = sharedWorld(decodeBeliefs(encodeBeliefs(b))!);
+    expect(w.credences.controlDeployed.yes).toBeCloseTo(0.12, 3);
+    expect(w.credences.alignmentInTime.yes).toBeCloseTo(baselineWorld(dataset).credences.alignmentInTime.yes, 6);
   });
 
   it('emits URL-safe output (no padding, no + or /)', () => {

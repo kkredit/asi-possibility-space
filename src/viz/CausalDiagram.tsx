@@ -1,21 +1,30 @@
 import { Box, Stack, Tooltip, Typography } from '@mui/material';
-import { FACTOR_KINDS, type BayesNet, type Factor } from '@model/types';
+import { FACTOR_KINDS, type Factor } from '@model/types';
 import { c, fonts, kindColor } from '@shell/theme';
 import { wrapLabel } from '@viz/text';
 
+export interface CausalNode {
+  /** A factor id, or any other id for a node that is not a factor (pass `label`). */
+  factor: string;
+  label?: string;
+  /** Direct causes among the nodes; empty for a root. */
+  parents: string[];
+  note?: string;
+}
+
 interface Props {
-  net: BayesNet;
+  nodes: CausalNode[];
   factors: Factor[];
 }
 
 /**
- * Layered drawing of the Bayes-net DAG: roots (priors from the sliders) on top,
- * children below, arrows pointing parent → child. Nodes are colored by factor kind;
+ * Layered drawing of the causal model: roots (set by the sliders) on top, computed
+ * factors below, arrows pointing parent → child. Nodes are colored by factor kind;
  * hover a node for the dependency rationale.
  */
-export function BayesNetDiagram({ net, factors }: Props) {
+export function CausalDiagram({ nodes, factors }: Props) {
   const factorById = new Map(factors.map((f) => [f.id, f]));
-  const nodeById = new Map(net.nodes.map((n) => [n.factor, n]));
+  const nodeById = new Map(nodes.map((n) => [n.factor, n]));
 
   // Depth = longest path from a root (memoized over the acyclic graph).
   const depthCache = new Map<string, number>();
@@ -28,7 +37,7 @@ export function BayesNetDiagram({ net, factors }: Props) {
   };
 
   const layers: string[][] = [];
-  for (const n of net.nodes) {
+  for (const n of nodes) {
     const d = depth(n.factor);
     (layers[d] ??= []).push(n.factor);
   }
@@ -38,7 +47,8 @@ export function BayesNetDiagram({ net, factors }: Props) {
   const rowGap = 116;
   const padX = 16;
   const top = 30;
-  const width = 680;
+  const widest = Math.max(...layers.map((row) => row.length));
+  const width = Math.max(680, 2 * padX + widest * (nodeW + 14));
   const height = top + (layers.length - 1) * rowGap + nodeH + 24;
 
   const center = (fid: string): { cx: number; cy: number } => {
@@ -52,7 +62,7 @@ export function BayesNetDiagram({ net, factors }: Props) {
   return (
     <Box>
       <Box sx={{ overflowX: 'auto' }}>
-        <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bayes-net diagram" style={{ minWidth: 560 }}>
+        <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Causal model diagram" style={{ minWidth: 560 }}>
           <defs>
             <marker id="bn-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
               <path d="M0,0 L8,4 L0,8 Z" fill={c.faint} />
@@ -60,7 +70,7 @@ export function BayesNetDiagram({ net, factors }: Props) {
           </defs>
 
           {/* edges: parent → child */}
-          {net.nodes.flatMap((n) =>
+          {nodes.flatMap((n) =>
             n.parents.map((p) => {
               const a = center(p);
               const b = center(n.factor);
@@ -85,13 +95,14 @@ export function BayesNetDiagram({ net, factors }: Props) {
           )}
 
           {/* nodes */}
-          {net.nodes.map((n) => {
+          {nodes.map((n) => {
             const f = factorById.get(n.factor);
             const { cx, cy } = center(n.factor);
             const kc = f ? kindColor[f.kind] : c.slate;
-            const lines = wrapLabel(f?.label ?? n.factor, 19, 3);
+            const label = n.label ?? f?.label ?? n.factor;
+            const lines = wrapLabel(label, 19, 3);
             const isRoot = n.parents.length === 0;
-            const title = `${f?.label ?? n.factor}${isRoot ? ' (root: prior from your slider)' : ''}${n.note ? `\n${n.note}` : ''}`;
+            const title = `${label}${isRoot ? ' (set by you)' : ' (computed)'}${n.note ? `\n${n.note}` : ''}`;
             return (
               <Tooltip key={n.factor} title={title} arrow>
                 <g style={{ cursor: 'help' }}>

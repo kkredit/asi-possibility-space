@@ -1,7 +1,7 @@
 import type { Action, Credences, Dataset, Evaluator, StateId, SubCredences, ValueVector } from '@model/types';
 import { analyze } from '@engine/analyze';
-import { deriveCredences, derivedFactorIds } from '@engine/derive';
-import { independenceJoint, shiftJoint, type Joint } from '@engine/intervene';
+import { jointMarginals, revisable, worldFor, type Joint, type MakeJoint } from '@engine/causal';
+import { shiftJoint } from '@engine/intervene';
 import type { Pins } from '@engine/scenarios';
 
 /**
@@ -46,59 +46,33 @@ export function applyAction(credences: Credences, action: Action): Credences {
   return next;
 }
 
-/**
- * Apply an action with the sub-layer ACTIVE: sub-deltas shift the sub-credences
- * and the derived parents are recomputed; factor deltas on the derived parents are
- * the detached-mode fallback and are skipped (the sub-layer owns those factors);
- * deltas on any other factor apply as usual.
- */
-export function applyActionWithSubfactors(
-  dataset: Dataset,
-  credences: Credences,
-  subCredences: SubCredences,
-  action: Action,
-): { credences: Credences; subCredences: SubCredences } {
-  const derived = derivedFactorIds(dataset);
-  let sub = subCredences;
-  if (action.subDeltas?.length) {
+// An action's shifted sub-beliefs, kept per source object so the compiled model for
+// each is reused across renders.
+const shiftedSubs = new WeakMap<SubCredences, WeakMap<Action, SubCredences>>();
+
+/** The sub-beliefs after an action's sub-deltas (the same object when it has none). */
+export function applySubDeltas(subCredences: SubCredences, action: Action): SubCredences {
+  if (!action.subDeltas?.length) return subCredences;
+  let per = shiftedSubs.get(subCredences);
+  if (!per) shiftedSubs.set(subCredences, (per = new WeakMap()));
+  let sub = per.get(action);
+  if (!sub) {
     sub = { ...subCredences };
     for (const d of action.subDeltas) {
       const dist = sub[d.subfactor];
       if (!dist || dist[d.towardState] === undefined) continue;
       sub[d.subfactor] = withMarginal(dist, d.towardState, pushed(dist[d.towardState], d.magnitude));
     }
+    per.set(action, sub);
   }
-  let cred: Credences = { ...credences };
-  for (const delta of action.deltas) {
-    if (derived.has(delta.factor)) continue;
-    const dist = cred[delta.factor];
-    if (!dist || dist[delta.towardState] === undefined) continue;
-    cred[delta.factor] = withMarginal(dist, delta.towardState, pushed(dist[delta.towardState], delta.magnitude));
-  }
-  cred = deriveCredences(dataset, cred, sub);
-  return { credences: cred, subCredences: sub };
+  return sub;
 }
 
 /**
- * The shifted credences an action produces — sub-aware when `subCredences` is
- * supplied (the derived parents re-derive), plain marginal shifts otherwise.
- */
-export function shiftedCredences(
-  dataset: Dataset,
-  credences: Credences,
-  action: Action,
-  subCredences?: SubCredences,
-): Credences {
-  return subCredences
-    ? applyActionWithSubfactors(dataset, credences, subCredences, action).credences
-    : applyAction(credences, action);
-}
-
-/**
- * The joint after taking an action. The action's deltas (through the sub-layer when
- * `subCredences` is supplied) say which marginals it pushes and how far; each push
- * is applied to `baseJoint` as an intervention, so its effect flows to what the
- * factor causes and never back to the objective facts.
+ * The joint after taking an action. Sub-deltas move sub-beliefs, which are roots of
+ * the causal model, so they flow through the rules with every base-rate override
+ * held fixed. Factor deltas are applied as partial interventions on the result, so
+ * their effect reaches what the factor causes and never its causes.
  */
 export function actionJoint(
   dataset: Dataset,
@@ -106,8 +80,14 @@ export function actionJoint(
   credences: Credences,
   action: Action,
   subCredences?: SubCredences,
+  makeJoint?: MakeJoint,
 ): Joint {
-  return shiftJoint(dataset, baseJoint, credences, shiftedCredences(dataset, credences, action, subCredences));
+  const subs = subCredences ?? dataset.subBaseline;
+  const moved = subs ? applySubDeltas(subs, action) : undefined;
+  const joint = moved && moved !== subs ? (makeJoint ?? revisable(dataset, credences, subs))(credences, moved) : baseJoint;
+  if (action.deltas.length === 0) return joint;
+  const from = jointMarginals(dataset, joint);
+  return shiftJoint(dataset, joint, from, applyAction(from, action));
 }
 
 export interface RankedAction {
@@ -128,17 +108,16 @@ export function rankActions(
   weights: ValueVector,
   evaluator: Evaluator,
   pins: Pins = {},
-  /** When supplied, actions with subDeltas act through the sub-layer (and the
-   *  derived parents re-derive) instead of nudging parent marginals directly. */
   subCredences?: SubCredences,
-  /** The baseline joint (e.g. the Bayes-net joint). Defaults to independence × couplings. */
+  /** The baseline joint. Defaults to the world whose marginals are `credences`. */
   jointProbability?: Joint,
+  makeJoint?: MakeJoint,
 ): { baselineEv: number; ranked: RankedAction[] } {
-  const base = jointProbability ?? independenceJoint(dataset, credences);
+  const base = jointProbability ?? worldFor(dataset, credences, subCredences).joint;
   const baselineEv = analyze(dataset, credences, weights, evaluator, pins, base).ev;
   const ranked = dataset.actions
     .map((action) => {
-      const joint = actionJoint(dataset, base, credences, action, subCredences);
+      const joint = actionJoint(dataset, base, credences, action, subCredences, makeJoint);
       const result = analyze(dataset, credences, weights, evaluator, pins, joint);
       return { action, ev: result.ev, evGain: result.ev - baselineEv, evVector: result.evVector };
     })

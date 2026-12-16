@@ -1,6 +1,6 @@
 import type { Credences, Dataset, FactorId, Scenario, StateId } from '@model/types';
-import { couplingMultiplier, enumerateScenarios, scenarioKey, scenarioProbability } from '@engine/scenarios';
-import { rakeJoint } from '@engine/softevidence';
+import { enumerateScenarios, scenarioKey } from '@engine/scenarios';
+import { causalParents, type Joint } from '@engine/causal';
 
 /**
  * Interventions on a joint — the causal counterpart of pinning.
@@ -15,10 +15,9 @@ import { rakeJoint } from '@engine/softevidence';
  *
  *     P_do(X=t)(s) = P(nonDescendants) · 1[x = t] · P(descendants | nonDescendants, X = t)
  *
- * Descendants come from the dataset's Bayes-net DAG; without a net every factor is
+ * Descendants come from the causal model's graph; without one every factor is
  * treated as a leaf (set it, keep the rest).
  */
-export type Joint = (s: Scenario) => number;
 
 /** A joint as a dense array aligned with `enumerateScenarios(dataset.factors)`. */
 type Dense = Float64Array;
@@ -56,9 +55,8 @@ function layoutFor(dataset: Dataset): Layout {
   }
 
   const children: Record<FactorId, FactorId[]> = {};
-  for (const node of dataset.bayesNet?.nodes ?? []) {
-    for (const p of node.parents) (children[p] ??= []).push(node.factor);
-  }
+  const parents = causalParents(dataset);
+  for (const child of Object.keys(parents)) for (const p of parents[child]) (children[p] ??= []).push(child);
   const descendants: Layout['descendants'] = {};
   for (const f of dataset.factors) {
     const seen = new Set<FactorId>();
@@ -96,29 +94,6 @@ function fromDense(dataset: Dataset, p: Dense): Joint {
   const byKey = new Map<string, number>();
   for (let i = 0; i < p.length; i++) byKey.set(scenarioKey(scenarios[i]), p[i]);
   return (s) => byKey.get(scenarioKey(s)) ?? 0;
-}
-
-/**
- * The independence × couplings joint as an explicit P(scenario): the independent
- * product of the credences, tilted by the couplings, then raked so every factor's
- * marginal is exactly its credence. The couplings set how factors co-occur; they
- * never move a slider's own probability. Memoized per credences object (the
- * tornado and the sweeps ask for the same joint many times per render).
- */
-const independenceCache = new WeakMap<Dataset, WeakMap<Credences, Joint>>();
-export function independenceJoint(dataset: Dataset, credences: Credences): Joint {
-  let perDataset = independenceCache.get(dataset);
-  if (!perDataset) independenceCache.set(dataset, (perDataset = new WeakMap()));
-  let joint = perDataset.get(credences);
-  if (!joint) {
-    const couplings = dataset.couplings ?? [];
-    const tilted = (s: Scenario) => scenarioProbability(s, credences) * couplingMultiplier(s, couplings);
-    const targets: Credences = {};
-    for (const f of dataset.factors) if (credences[f.id]) targets[f.id] = credences[f.id];
-    joint = couplings.length ? rakeJoint(dataset.factors, tilted, targets).probability : fromDense(dataset, toDense(dataset, tilted));
-    perDataset.set(credences, joint);
-  }
-  return joint;
 }
 
 function doDense(dataset: Dataset, p: Dense, factorId: FactorId, stateId: StateId): Dense {

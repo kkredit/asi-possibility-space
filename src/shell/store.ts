@@ -1,17 +1,11 @@
 import { create } from 'zustand';
-import type { Credences, FactorId, Scenario, StateId, SubCredences, SubfactorId, ValueDimensionId, ValueVector } from '@model/types';
+import type { Credences, FactorId, StateId, SubCredences, SubfactorId, ValueDimensionId, ValueVector } from '@model/types';
 import { dataset } from '@model/dataset';
 import { presets } from '@model/presets';
 import type { Pins } from '@engine/scenarios';
 import { withMarginal } from '@engine/actions';
-import { deriveCredences } from '@engine/derive';
-import { decodeBeliefs } from '@shell/urlBeliefs';
-import { reconcileJoint } from '@engine/softevidence';
-
-export type ProbabilityModel = 'independence' | 'bayesNet';
-/** Whether the alignment deep-dive derives its parent factors ('derived') or the
- *  parent sliders are set directly ('direct', the sub-layer detached). */
-export type AlignmentMode = 'derived' | 'direct';
+import { baselineWorld, buildWorld, childFactorIds, solveTilt, statedWorld, type Tilts, type World } from '@engine/causal';
+import { decodeBeliefs, sharedWorld } from '@shell/urlBeliefs';
 
 /**
  * The three states every belief-input surface (URL, preset dropdown, sliders, the
@@ -36,11 +30,15 @@ export function beliefMode(s: Pick<BeliefState, 'browsing' | 'activePresetId'>):
 }
 
 export interface BeliefState {
+  /** Every factor's marginal: roots as set, computed factors as the model gives
+   *  them (with any base-rate override applied). */
   credences: Credences;
   /** Beliefs over the alignment deep-dive subfactors. */
   subCredences: SubCredences;
-  /** Derive the parents from the deep dive, or set them directly. */
-  alignmentMode: AlignmentMode;
+  /** Base-rate overrides on computed factors, keyed by factor. */
+  tilts: Tilts;
+  /** The resolved causal-model world for the beliefs above. */
+  world: World;
   weights: ValueVector;
   evaluatorId: string;
   pins: Pins;
@@ -50,15 +48,10 @@ export interface BeliefState {
    *  credences (see BeliefMode). Any deliberate action clears it for good. */
   browsing: boolean;
 
-  /** Probability model: independence×couplings (default) or the Bayes net. */
-  probabilityModel: ProbabilityModel;
-  /** Bayes-net joint accessor for analyze — the net's correlation structure raked to
-   *  the current credence marginals. Null in independence mode. */
-  bayesProbability: ((s: Scenario) => number) | null;
-
   setCredence: (factor: FactorId, state: StateId, value: number) => void;
   setSubCredence: (subfactor: SubfactorId, state: StateId, value: number) => void;
-  setAlignmentMode: (mode: AlignmentMode) => void;
+  /** Drop a computed factor's override, returning it to what the model computes. */
+  clearOverride: (factor: FactorId) => void;
   setWeight: (dim: ValueDimensionId, value: number) => void;
   setEvaluator: (id: string) => void;
   setPin: (factor: FactorId, state: StateId | null) => void;
@@ -71,7 +64,6 @@ export interface BeliefState {
    *  Resume control. Unlike `reset`, this leaves credences/weights untouched
    *  (the next carousel tick overwrites them within moments regardless). */
   resumeBrowsing: () => void;
-  setProbabilityModel: (model: ProbabilityModel) => void;
   reset: () => void;
 }
 
@@ -115,57 +107,37 @@ function writeUrlPresetId(id: string | null): void {
   setHashParam('preset', id);
 }
 
-function presetCredencesWeights(id: string) {
+const CHILDREN = childFactorIds(dataset);
+
+type Resolved = Pick<BeliefState, 'credences' | 'subCredences' | 'tilts' | 'world'>;
+
+const fromWorld = (world: World): Resolved => ({
+  credences: world.credences,
+  subCredences: world.subCredences,
+  tilts: world.tilts,
+  world,
+});
+
+const resolve = (credences: Credences, subCredences: SubCredences, tilts: Tilts): Resolved =>
+  fromWorld(buildWorld(dataset, credences, subCredences, tilts));
+
+/** A preset's beliefs: its stated computed factors become base-rate overrides. */
+function presetState(id: string) {
   const preset = presets.find((p) => p.id === id)!;
   return {
-    // Factors a preset doesn't state (e.g. a newer factor like coordination) fall
-    // back to the dataset baseline, so every factor always has a full distribution.
-    credences: { ...structuredClone(dataset.baselineCredences), ...structuredClone(preset.credences) },
-    subCredences: {
-      ...structuredClone(dataset.subBaseline ?? {}),
-      ...structuredClone(preset.subCredences ?? {}),
-    } as SubCredences,
+    ...fromWorld(statedWorld(dataset, preset.credences, preset.subCredences)),
     weights: preset.weights ? { ...preset.weights } : { ...dataset.defaultWeights },
   };
 }
 
-/**
- * The Bayes-net joint for the given credences: the net's causal correlation
- * structure raked (IPF) to match the current credence marginals. So net mode shows
- * the SAME marginal beliefs as independence, but the joint knows the factors
- * co-occur (e.g. alignment and control fail together) — which shifts EV and the
- * doom-corner mass. Returns null when there's no net. */
-function netJoint(credences: Credences): ((s: Scenario) => number) | null {
-  const net = dataset.bayesNet;
-  if (!net) return null;
-  // Reference priors from the credences (roots), then rake ALL marginals to the
-  // credences so net mode faithfully reflects the user's / preset's beliefs.
-  return reconcileJoint(net, dataset.factors, credences, credences).probability;
-}
-
 function baselineState() {
-  // The Bayes net is the default probability model: it's the principled joint (factors
-  // co-occur), and independence×couplings is the opt-out. Falls back to independence
-  // only if the dataset ships no net. The alignment deep-dive defaults to deriving its
-  // parents (tractability, alignment-in-time) from the sub-baseline.
-  const subCredences = structuredClone(dataset.subBaseline ?? {}) as SubCredences;
-  const alignmentMode: AlignmentMode = dataset.derivations?.length ? 'derived' : 'direct';
-  const credences =
-    alignmentMode === 'derived'
-      ? deriveCredences(dataset, structuredClone(dataset.baselineCredences), subCredences)
-      : structuredClone(dataset.baselineCredences);
-  const probabilityModel: ProbabilityModel = dataset.bayesNet ? 'bayesNet' : 'independence';
   return {
-    credences,
-    subCredences,
-    alignmentMode,
+    ...fromWorld(baselineWorld(dataset)),
     weights: { ...dataset.defaultWeights },
     evaluatorId: 'cached',
     pins: {} as Pins,
     activePresetId: null as string | null,
     browsing: true,
-    probabilityModel,
-    bayesProbability: probabilityModel === 'bayesNet' ? netJoint(credences) : null,
   };
 }
 
@@ -174,41 +146,11 @@ function initialState() {
   const state = baselineState();
   const shared = readUrlBeliefs();
   if (shared) {
-    // A custom belief link is self-contained: credences, sub-credences, weights and
-    // both modes. Re-derive the parents so the derived-mode invariant holds exactly.
-    const credences =
-      shared.alignmentMode === 'derived'
-        ? deriveCredences(dataset, shared.credences, shared.subCredences)
-        : shared.credences;
-    const probabilityModel: ProbabilityModel = dataset.bayesNet ? shared.probabilityModel : 'independence';
-    return {
-      ...state,
-      credences,
-      subCredences: shared.subCredences,
-      weights: shared.weights,
-      alignmentMode: shared.alignmentMode,
-      probabilityModel,
-      activePresetId: null,
-      browsing: false,
-      bayesProbability: probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-    };
+    return { ...state, ...fromWorld(sharedWorld(shared)), weights: shared.weights, activePresetId: null, browsing: false };
   }
   const urlId = readUrlPresetId();
   if (!urlId) return state;
-  const { credences: stated, subCredences, weights } = presetCredencesWeights(urlId);
-  const credences =
-    state.alignmentMode === 'derived' ? deriveCredences(dataset, stated, subCredences) : stated;
-  return {
-    ...state,
-    activePresetId: urlId,
-    browsing: false,
-    credences,
-    subCredences,
-    weights,
-    // Re-rake the Bayes-net joint to the preset's marginals — leaving the baseline
-    // joint here would render a shared preset link with the wrong EV/p(doom).
-    bayesProbability: state.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-  };
+  return { ...state, ...presetState(urlId), activePresetId: urlId, browsing: false };
 }
 
 export const useBeliefs = create<BeliefState>((set) => ({
@@ -220,13 +162,16 @@ export const useBeliefs = create<BeliefState>((set) => ({
     set((s) => {
       if (s.activePresetId) writeUrlPresetId(null);
       clearUrlBeliefs();
-      const credences = { ...s.credences, [factor]: withMarginal(s.credences[factor], state, value) };
-      return {
-        activePresetId: null,
-        browsing: false,
-        credences,
-        bayesProbability: s.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-      };
+      const target = withMarginal(s.credences[factor], state, value);
+      // A root takes the value as its prior and the computed factors follow. A
+      // computed factor keeps its rule and has its base rate shifted to that level.
+      const resolved = CHILDREN.has(factor)
+        ? resolve(s.credences, s.subCredences, {
+            ...s.tilts,
+            [factor]: solveTilt(dataset, s.credences, s.subCredences, s.tilts, factor, target),
+          })
+        : resolve({ ...s.credences, [factor]: target }, s.subCredences, s.tilts);
+      return { activePresetId: null, browsing: false, ...resolved };
     }),
 
   setWeight: (dim, value) =>
@@ -241,28 +186,17 @@ export const useBeliefs = create<BeliefState>((set) => ({
       if (s.activePresetId) writeUrlPresetId(null);
       clearUrlBeliefs();
       const subCredences = { ...s.subCredences, [subfactor]: withMarginal(s.subCredences[subfactor], state, value) };
-      const credences =
-        s.alignmentMode === 'derived' ? deriveCredences(dataset, s.credences, subCredences) : s.credences;
-      return {
-        activePresetId: null,
-        browsing: false,
-        subCredences,
-        credences,
-        bayesProbability: s.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-      };
+      return { activePresetId: null, browsing: false, ...resolve(s.credences, subCredences, s.tilts) };
     }),
 
-  setAlignmentMode: (mode) =>
+  clearOverride: (factor) =>
     set((s) => {
-      // Switching to derived re-derives the parents from the current sub-beliefs;
-      // switching to direct keeps the current (derived) values as the starting point.
-      const credences =
-        mode === 'derived' ? deriveCredences(dataset, s.credences, s.subCredences) : s.credences;
-      return {
-        alignmentMode: mode,
-        credences,
-        bayesProbability: s.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-      };
+      if (!s.tilts[factor]) return {};
+      if (s.activePresetId) writeUrlPresetId(null);
+      clearUrlBeliefs();
+      const tilts = { ...s.tilts };
+      delete tilts[factor];
+      return { activePresetId: null, browsing: false, ...resolve(s.credences, s.subCredences, tilts) };
     }),
 
   setEvaluator: (id) => set({ evaluatorId: id }),
@@ -279,35 +213,12 @@ export const useBeliefs = create<BeliefState>((set) => ({
     if (!presets.some((p) => p.id === id)) return;
     clearUrlBeliefs();
     writeUrlPresetId(id);
-    const { credences: stated, subCredences, weights } = presetCredencesWeights(id);
-    set((s) => {
-      const credences =
-        s.alignmentMode === 'derived' ? deriveCredences(dataset, stated, subCredences) : stated;
-      return {
-        activePresetId: id,
-        browsing: false,
-        credences,
-        subCredences,
-        weights,
-        bayesProbability: s.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-      };
-    });
+    set({ activePresetId: id, browsing: false, ...presetState(id) });
   },
 
   previewPreset: (id) => {
     if (!presets.some((p) => p.id === id)) return;
-    const { credences: stated, subCredences, weights } = presetCredencesWeights(id);
-    set((s) => {
-      const credences =
-        s.alignmentMode === 'derived' ? deriveCredences(dataset, stated, subCredences) : stated;
-      return {
-        activePresetId: id,
-        credences,
-        subCredences,
-        weights,
-        bayesProbability: s.probabilityModel === 'bayesNet' ? netJoint(credences) : null,
-      };
-    });
+    set({ activePresetId: id, ...presetState(id) });
   },
 
   resumeBrowsing: () => {
@@ -315,12 +226,6 @@ export const useBeliefs = create<BeliefState>((set) => ({
     clearUrlBeliefs();
     set({ browsing: true });
   },
-
-  setProbabilityModel: (model) =>
-    set((s) => ({
-      probabilityModel: model,
-      bayesProbability: model === 'bayesNet' ? netJoint(s.credences) : null,
-    })),
 
   reset: () => {
     writeUrlPresetId(null);

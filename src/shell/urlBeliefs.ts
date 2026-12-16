@@ -1,5 +1,7 @@
 import { FACTOR_IDS, FACTOR_STATES, SUBFACTOR_IDS, SUBFACTOR_STATES } from '@model/ids';
 import type { Credences, SubCredences, ValueVector } from '@model/types';
+import { dataset } from '@model/dataset';
+import { childFactorIds, statedWorld, type World } from '@engine/causal';
 import { VALUE_DIMENSION_IDS } from '@engine/value';
 
 /**
@@ -7,24 +9,27 @@ import { VALUE_DIMENSION_IDS } from '@engine/value';
  * (`#beliefs=<base64url>`). Layout (canonical ids.ts order, so it needs no keys):
  *
  *   byte 0      version
- *   byte 1      flags: bit0 = probabilityModel is bayesNet, bit1 = alignmentMode is derived
+ *   bytes 1–2   bitmask over the factors (canonical order): which computed factors
+ *               carry a base-rate override, i.e. whose encoded value was set by hand
  *   then uint16 (big-endian) per value, ×1000 quantized:
  *     per factor: its first |states|−1 probabilities (last is 1 − Σ others)
  *     per subfactor: same
  *     the four value-dimension weights
  *
- * ~60 bytes → ~84 base64url chars. A link minted against a different factor
+ * ~61 bytes → ~84 base64url chars. A link minted against a different factor
  * schema fails the version/length check and is ignored gracefully.
  */
 export interface SharedBeliefs {
   credences: Credences;
   subCredences: SubCredences;
   weights: ValueVector;
-  probabilityModel: 'independence' | 'bayesNet';
-  alignmentMode: 'derived' | 'direct';
+  /** Computed factors whose value here is a hand-set override; the rest are
+   *  recomputed by the model on load. */
+  overrides: string[];
 }
 
-const VERSION = 1;
+const VERSION = 2;
+const HEADER = 3;
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const B64_INDEX = new Map([...B64].map((ch, i) => [ch, i]));
@@ -78,10 +83,8 @@ export function encodeBeliefs(b: SharedBeliefs): string {
   }
   for (const dim of VALUE_DIMENSION_IDS) values.push(b.weights[dim] ?? 0);
 
-  const bytes: number[] = [
-    VERSION,
-    (b.probabilityModel === 'bayesNet' ? 1 : 0) | (b.alignmentMode === 'derived' ? 2 : 0),
-  ];
+  const mask = FACTOR_IDS.reduce((m, id, i) => (b.overrides.includes(id) ? m | (1 << i) : m), 0);
+  const bytes: number[] = [VERSION, mask >> 8, mask & 255];
   for (const v of values) {
     const q = Math.max(0, Math.min(1000, Math.round(v * 1000)));
     bytes.push(q >> 8, q & 255);
@@ -91,14 +94,14 @@ export function encodeBeliefs(b: SharedBeliefs): string {
 
 export function decodeBeliefs(encoded: string): SharedBeliefs | null {
   const bytes = fromBase64url(encoded);
-  if (!bytes || bytes.length < 2 || bytes[0] !== VERSION) return null;
+  if (!bytes || bytes.length < HEADER || bytes[0] !== VERSION) return null;
 
   const entries = layout();
   const valueCount = entries.reduce((n, e) => n + e.states.length - 1, 0) + VALUE_DIMENSION_IDS.length;
-  if (bytes.length !== 2 + valueCount * 2) return null; // minted against another schema
+  if (bytes.length !== HEADER + valueCount * 2) return null; // minted against another schema
 
   const values: number[] = [];
-  for (let i = 2; i < bytes.length; i += 2) {
+  for (let i = HEADER; i < bytes.length; i += 2) {
     const q = (bytes[i] << 8) | bytes[i + 1];
     if (q > 1000) return null;
     values.push(q / 1000);
@@ -128,7 +131,17 @@ export function decodeBeliefs(encoded: string): SharedBeliefs | null {
     credences,
     subCredences,
     weights,
-    probabilityModel: bytes[1] & 1 ? 'bayesNet' : 'independence',
-    alignmentMode: bytes[1] & 2 ? 'derived' : 'direct',
+    overrides: FACTOR_IDS.filter((_, i) => ((bytes[1] << 8) | bytes[2]) & (1 << i)),
   };
+}
+
+/** The world a shared link describes: only its flagged overrides are held; the
+ *  other computed factors are recomputed by the model. */
+export function sharedWorld(shared: SharedBeliefs): World {
+  const children = childFactorIds(dataset);
+  const stated: Credences = {};
+  for (const f of dataset.factors) {
+    if (!children.has(f.id) || shared.overrides.includes(f.id)) stated[f.id] = shared.credences[f.id];
+  }
+  return statedWorld(dataset, stated, shared.subCredences);
 }

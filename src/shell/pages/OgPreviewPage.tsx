@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { dataset } from '@model/dataset';
 import { presets } from '@model/presets';
+import { statedWorld } from '@engine/causal';
 import { bannerSvg } from '@shell/ogPreview';
 import { useBeliefs } from '@shell/store';
 import type { SharedBeliefs } from '@shell/urlBeliefs';
@@ -38,17 +39,16 @@ export function OgPreviewPage() {
     credences: s.credences,
     subCredences: s.subCredences,
     weights: s.weights,
-    probabilityModel: s.probabilityModel,
-    alignmentMode: s.alignmentMode,
+    overrides: Object.keys(s.tilts),
   };
   const asShared = (id: string): SharedBeliefs => {
     const p = presets.find((x) => x.id === id)!;
+    const world = statedWorld(dataset, p.credences, p.subCredences);
     return {
-      credences: { ...dataset.baselineCredences, ...p.credences },
-      subCredences: { ...dataset.subBaseline!, ...(p.subCredences ?? {}) } as SharedBeliefs['subCredences'],
+      credences: world.credences,
+      subCredences: world.subCredences,
       weights: p.weights ?? dataset.defaultWeights,
-      probabilityModel: 'bayesNet',
-      alignmentMode: 'derived',
+      overrides: Object.keys(world.tilts),
     };
   };
 
