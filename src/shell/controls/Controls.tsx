@@ -26,7 +26,7 @@ import { beliefMode, setHashParam, useBeliefs } from '@shell/store';
 import { encodeBeliefs } from '@shell/urlBeliefs';
 import { CausalDiagram } from '@viz/CausalDiagram';
 import { FactorBackground } from '@viz/FactorBackground';
-import { c, fonts, kindColor } from '@shell/theme';
+import { c, fonts, kindColor, plainButton } from '@shell/theme';
 import { DEV_TOOLS } from '@shell/devTools';
 
 const KIND_HEADING: Record<FactorKind, string> = {
@@ -139,6 +139,7 @@ function FactorControl({ factor }: { factor: Factor }) {
             value={pin ?? '__free'}
             variant="standard"
             disableUnderline
+            inputProps={{ 'aria-label': `Pin ${factor.label} to one state` }}
             onChange={(e) => setPin(factor.id, e.target.value === '__free' ? null : e.target.value)}
             sx={{ fontFamily: fonts.mono, fontSize: '0.68rem', color: pin ? c.accent : c.faint, '& .MuiSelect-icon': { color: c.faint } }}
           >
@@ -168,6 +169,7 @@ function FactorControl({ factor }: { factor: Factor }) {
             max={1}
             step={0.01}
             value={dist[st.id] ?? 0}
+            aria-label={`${factor.label}: ${st.label}`}
             onChange={(_, v) => onSlide(factor.id, st.id, v as number)}
             sx={{ flex: 1 }}
             disabled={!!pin}
@@ -276,6 +278,7 @@ function SubfactorControl({ sub, implied }: { sub: Subfactor; implied?: Record<s
             max={1}
             step={0.01}
             value={dist?.[st.id] ?? 0}
+            aria-label={`${sub.label}: ${st.label}`}
             onChange={(_, v) => setSubCredence(sub.id, st.id, v as number)}
             sx={{ flex: 1 }}
           />
@@ -312,8 +315,11 @@ function DeepDive({ factor }: { factor: Factor }) {
           justifyContent: "space-between"
         }}>
         <Typography
+          component="button"
+          type="button"
+          aria-expanded={open}
           onClick={() => setOpen(!open)}
-          sx={{ fontFamily: fonts.display, fontSize: '0.72rem', color: c.accent, cursor: 'pointer', userSelect: 'none' }}
+          sx={{ ...plainButton, fontFamily: fonts.display, fontSize: '0.72rem', color: c.accent, userSelect: 'none' }}
         >
           {open ? '▾' : '▸'} Deep dive · {subs.length} subfactors
         </Typography>
@@ -420,9 +426,10 @@ export function Controls() {
       </Stack>
 
       <Box
-        component="span"
+        component="button"
+        type="button"
         onClick={() => setNetOpen(true)}
-        sx={{ alignSelf: 'flex-start', cursor: 'pointer', color: c.mute, fontFamily: fonts.display, fontSize: '0.82rem', '&:hover': { color: c.accent } }}
+        sx={{ ...plainButton, alignSelf: 'flex-start', color: c.mute, fontFamily: fonts.display, fontSize: '0.82rem', '&:hover': { color: c.accent } }}
       >
         How these factors connect ↗
       </Box>
@@ -481,7 +488,7 @@ export function Controls() {
             <Tooltip title={`${dim.lowLabel} (−1) … ${dim.highLabel} (+1)`} arrow>
               <Typography sx={{ width: 112, fontSize: '0.72rem', color: c.mute }}>{dim.label}</Typography>
             </Tooltip>
-            <Slider size="small" min={0} max={1} step={0.01} value={weights[dim.id]} onChange={(_, v) => setWeight(dim.id, v as number)} sx={{ flex: 1 }} />
+            <Slider size="small" min={0} max={1} step={0.01} value={weights[dim.id]} aria-label={`Weight on ${dim.label}`} onChange={(_, v) => setWeight(dim.id, v as number)} sx={{ flex: 1 }} />
             <Typography sx={{ ...monoPct, width: 34, textAlign: 'right', color: c.bone }}>{weights[dim.id].toFixed(2)}</Typography>
           </Stack>
         ))}
@@ -497,8 +504,11 @@ export function Controls() {
               the hand-reasoned cached one. */}
           <Box>
             <Typography
+              component="button"
+              type="button"
+              aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((o) => !o)}
-              sx={{ fontFamily: fonts.display, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: c.mute, cursor: 'pointer', userSelect: 'none', '&:hover': { color: c.accent } }}
+              sx={{ ...plainButton, fontFamily: fonts.display, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: c.mute, userSelect: 'none', '&:hover': { color: c.accent } }}
             >
               {advancedOpen ? '▾' : '▸'} Advanced · model settings
             </Typography>

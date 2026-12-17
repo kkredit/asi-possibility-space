@@ -53,6 +53,18 @@ export function valueColor(scalar: number): string {
 }
 
 /** The full spectrum as a CSS gradient (for the EV gauge). */
+/** Resets a native button to plain text, keeping a visible keyboard focus ring. */
+export const plainButton = {
+  appearance: 'none',
+  background: 'none',
+  border: 0,
+  p: 0,
+  m: 0,
+  textAlign: 'left',
+  cursor: 'pointer',
+  '&:focus-visible': { outline: `2px solid ${c.accent}`, outlineOffset: 2, borderRadius: '2px' },
+} as const;
+
 export const valueGradient = `linear-gradient(90deg, ${c.red} 0%, ${c.slate} 50%, ${c.teal} 100%)`;
 
 // Record<FactorKind, ...> so adding a kind is a compile error here until it gets

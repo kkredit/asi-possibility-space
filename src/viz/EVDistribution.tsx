@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
 import type { DistributionBin, EvaluatedScenario } from '@engine/analyze';
 import type { Factor } from '@model/types';
-import { c, fonts, valueColor } from '@shell/theme';
+import { c, fonts, plainButton, valueColor } from '@shell/theme';
 import { VizHeading } from '@viz/VizHeading';
 import { fmtSigned } from '@viz/text';
 
@@ -98,8 +98,8 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
       <svg
         width="100%"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label="Outcome distribution"
+        role="group"
+        aria-label="Outcome distribution: probability mass by value, one bar per value range"
         onMouseLeave={() => setHovered(null)}
       >
         <line x1={padding.left} x2={width - padding.right} y1={plotBottom} y2={plotBottom} stroke={c.line} />
@@ -111,9 +111,20 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
           return (
             <g
               key={i}
+              tabIndex={0}
+              role="button"
+              aria-pressed={pinnedBar}
+              aria-label={`Value ${fmtSigned(b.lo)} to ${fmtSigned(b.hi)}: ${(b.probability * 100).toFixed(1)}% of mass, ${b.scenarios.length} scenarios`}
               onMouseEnter={() => setHovered(i)}
+              onFocus={() => setHovered(i)}
               onClick={() => setPinned((p) => (p === i ? null : i))}
-              style={{ cursor: 'pointer' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setPinned((p) => (p === i ? null : i));
+                }
+              }}
+              style={{ cursor: 'pointer', outline: 'none' }}
             >
               {/* full-height hit target so thin bars are still easy to hover/click */}
               <rect x={padding.left + i * barW} y={padding.top} width={barW} height={plotH} fill="transparent" />
@@ -184,9 +195,10 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
               </Typography>
               {isPinned ? (
                 <Box
-                  component="span"
+                  component="button"
+                  type="button"
                   onClick={() => setPinned(null)}
-                  sx={{ cursor: 'pointer', color: c.mute, fontFamily: fonts.mono, fontSize: '0.72rem', whiteSpace: 'nowrap', '&:hover': { color: c.bone } }}
+                  sx={{ ...plainButton, color: c.mute, fontFamily: fonts.mono, fontSize: '0.72rem', whiteSpace: 'nowrap', '&:hover': { color: c.bone } }}
                 >
                   ✕ unpin this outcome
                 </Box>

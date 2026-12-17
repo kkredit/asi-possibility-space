@@ -2,7 +2,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { dataset } from '@model/dataset';
 import type { Factor, Subfactor } from '@model/types';
 import { FactorBackground } from '@viz/FactorBackground';
-import { c, fonts, kindColor } from '@shell/theme';
+import { c, fonts, kindColor, plainButton } from '@shell/theme';
 
 /**
  * The "Read more" content of every factor and subfactor, reorganized as
@@ -32,6 +32,13 @@ function sections(): Section[] {
       entries: byKind('objective'),
     },
     {
+      id: 'forecasts',
+      title: 'The world at ASI onset: the forecasts',
+      blurb:
+        'Features of the world at the threshold that outside forces mostly set. Our choices nudge them only weakly, so the job is to forecast them and plan for each way they could land.',
+      entries: byKind('contingent'),
+    },
+    {
       id: 'levers',
       title: 'The world at ASI onset: the levers',
       blurb:
@@ -52,7 +59,7 @@ function sections(): Section[] {
         'The four research bets that drive "do we solve it in time", each gated by one of the objective questions above: a direction only pays off in worlds where it can work.',
       entries: subs.filter((s) => s.kind === 'influenceable'),
     },
-  ];
+  ].filter((sec) => sec.entries.length > 0);
 }
 
 const anchorId = (id: string) => `res-${id}`;
@@ -79,16 +86,20 @@ export function ResourcesPage() {
         {secs.map((sec) => (
           <Box key={sec.id} sx={{ mb: 1.75 }}>
             <Typography
+              component="button"
+              type="button"
               onClick={() => document.getElementById(anchorId(sec.id))?.scrollIntoView({ behavior: 'smooth' })}
-              sx={{ fontFamily: fonts.display, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: c.mute, cursor: 'pointer', mb: 0.5, '&:hover': { color: c.accent } }}
+              sx={{ ...plainButton, display: 'block', fontFamily: fonts.display, fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: c.mute, cursor: 'pointer', mb: 0.5, '&:hover': { color: c.accent } }}
             >
               {sec.title}
             </Typography>
             {sec.entries.map((e) => (
               <Typography
                 key={e.id}
+                component="button"
+                type="button"
                 onClick={() => document.getElementById(anchorId(e.id))?.scrollIntoView({ behavior: 'smooth' })}
-                sx={{ fontSize: '0.78rem', color: c.faint, cursor: 'pointer', py: 0.3, pl: 1, borderLeft: `2px solid transparent`, '&:hover': { color: c.bone, borderLeftColor: kindColor[e.kind] } }}
+                sx={{ ...plainButton, display: 'block', width: '100%', fontSize: '0.78rem', color: c.faint, py: 0.3, pl: 1, borderLeft: `2px solid transparent`, '&:hover': { color: c.bone, borderLeftColor: kindColor[e.kind] } }}
               >
                 {e.label}
               </Typography>

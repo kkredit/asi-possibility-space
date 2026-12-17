@@ -62,5 +62,29 @@ On a function-capable host (Vercel / Netlify / Cloudflare):
    rasterizes with `@resvg/resvg-js` (already a devDependency; used by
    `gen-og.ts`), and returns `image/png`.
 
+### What a dry run showed
+
+A simulated handler (decode `?beliefs=`, rewrite the meta tags in `index.html`,
+render the card) works on a belief set edited in the app and on every preset:
+
+- The card's numbers match the app's headline. A link stores each credence in one
+  byte, so EV can differ in the fourth decimal (0.2660 on the card against 0.2657
+  in the app in the test case).
+- A malformed or missing `beliefs` value falls back to the general card.
+- Decoding, running the model and rasterizing took about 0.1 s on a laptop-class
+  machine.
+
+Three things the handler has to deal with that the code here does not:
+
+- **Fonts.** `bannerSvg` names Space Grotesk, Inter and JetBrains Mono, and
+  `gen-og.ts` relies on system fonts. A serverless host has none of them, so ship
+  the font files with the function and pass them to resvg (`font.fontFiles`), or
+  the text will be missing or in a fallback face.
+- **Runtime.** `@resvg/resvg-js` is a native Node addon. It runs in a Node
+  function (Vercel, Netlify) and not in an edge runtime such as Cloudflare
+  Workers, which needs `@resvg/resvg-wasm`.
+- **Tag layout.** The `og:description` and `twitter:description` tags in
+  `index.html` span several lines, so a rewrite has to match across line breaks.
+
 No app logic changes beyond the hash→query move; the rendering and metadata are
 already done and tested (`ogPreview.test.ts`).

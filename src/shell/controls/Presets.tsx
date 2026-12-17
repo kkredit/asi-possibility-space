@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
+  Collapse,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -16,6 +17,7 @@ import {
   Tooltip,
   Typography,
   keyframes,
+  useMediaQuery,
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import type { Preset } from '@model/types';
@@ -119,13 +121,16 @@ const CAROUSEL_ITEM_WIDTH = 184; // px, including gap — drives both layout and
 const CAROUSEL_GAP = 10;
 const CAROUSEL_SPEED = 15; // px/sec — deliberately slow, ambient motion
 
-function CarouselCard({ p, doom, active, onClick }: { p: Preset; doom: number | undefined; active: boolean; onClick: () => void }) {
+function CarouselCard({ p, doom, active, repeat, onClick }: { p: Preset; doom: number | undefined; active: boolean; repeat: boolean; onClick: () => void }) {
   return (
     <Box
       component="button"
       type="button"
       onClick={onClick}
       title={`Load ${p.name}’s view`}
+      // The second copy only exists to make the loop seamless.
+      tabIndex={repeat ? -1 : 0}
+      aria-hidden={repeat || undefined}
       sx={{
         flexShrink: 0,
         width: CAROUSEL_ITEM_WIDTH - CAROUSEL_GAP,
@@ -142,7 +147,8 @@ function CarouselCard({ p, doom, active, onClick }: { p: Preset; doom: number | 
         color: 'inherit',
         font: 'inherit',
         cursor: 'pointer',
-        '&:hover, &:focus-visible': { borderColor: c.accent, outline: 'none' },
+        '&:hover': { borderColor: c.accent },
+        '&:focus-visible': { borderColor: c.accent, outline: `2px solid ${c.accent}`, outlineOffset: -2 },
       }}
     >
       <Typography noWrap sx={{ fontFamily: fonts.display, fontSize: '0.78rem', fontWeight: 600, color: c.bone }}>
@@ -195,7 +201,7 @@ function PresetCarousel({
         }}
       >
         {doubled.map((p, i) => (
-          <CarouselCard key={`${p.id}-${i}`} p={p} doom={doom[p.id]} active={p.id === activeId} onClick={() => onSelect(p.id)} />
+          <CarouselCard key={`${p.id}-${i}`} p={p} doom={doom[p.id]} active={p.id === activeId} repeat={i >= CAROUSEL_ORDER.length} onClick={() => onSelect(p.id)} />
         ))}
       </Box>
     </Box>
@@ -215,7 +221,26 @@ export function Presets() {
   const [menuOpen, setMenuOpen] = useState(false);
   const origin = presets.find((p) => p.id === startedFrom);
 
-  const active = presets.find((p) => p.id === activePresetId);
+  const loaded = presets.find((p) => p.id === activePresetId);
+  // The card keeps its last view while it closes, so the collapse has something to show.
+  const lastLoaded = useRef(loaded);
+  if (loaded) lastLoaded.current = loaded;
+  const active = loaded ?? lastLoaded.current;
+  // Opening waits for the frame after the page has recomputed, so the animation
+  // is not swallowed by that work.
+  const [cardOpen, setCardOpen] = useState(!!loaded);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const hasLoaded = !!loaded;
+  useEffect(() => {
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setCardOpen(hasLoaded));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [hasLoaded]);
 
   // EV and implied p(doom) per preset under the active evaluator. Resolving a preset
   // against the causal model takes a moment, so they are worked out in the
@@ -284,7 +309,7 @@ export function Presets() {
             open={menuOpen}
             onOpen={() => setMenuOpen(true)}
             onClose={() => setMenuOpen(false)}
-            value={active ? active.id : ''}
+            value={loaded ? loaded.id : ''}
             displayEmpty
             onChange={(e) => applyPreset(e.target.value)}
             renderValue={(val) => {
@@ -323,6 +348,7 @@ export function Presets() {
         </Box>
       </Stack>
 
+      <Collapse in={cardOpen} timeout={reducedMotion ? 0 : 280} unmountOnExit>
       {active && (
         <Box sx={{ mt: 1.5, p: 1.5, border: `1px solid ${c.line}`, borderRadius: 1.5, bgcolor: c.panel2 }}>
           <Typography sx={{ fontFamily: fonts.display, fontSize: '0.85rem', fontWeight: 600, color: c.bone }}>
@@ -468,6 +494,7 @@ export function Presets() {
           </Dialog>
         </Box>
       )}
+      </Collapse>
     </Panel>
   );
 }

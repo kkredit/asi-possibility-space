@@ -44,7 +44,7 @@ export function Tornado({ rows, childRows, measureLabel = 'EV', control }: Props
         {control}
       </Stack>
       <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1 }}>
-        where each state of a factor would put {measureLabel}: dots are states, sized by how likely you think each is; the line is where you are now. Ranked by what is at stake: for a fact, the shift you should expect from learning the answer; for a lever, the gain still on the table. Rows marked ↳ are the deep-dive beliefs behind the factor above them.
+        where each state of a factor would put {measureLabel}: dots are states, sized by how likely you think each is; the line is where you are now. Ranked by what is at stake: for a fact, the shift you should expect from learning the answer; for a lever, the gain still on the table; for a forecast (grey), how much rides on how it lands. Rows marked ↳ are the deep-dive beliefs behind the factor above them.
       </Typography>
       <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sensitivity tornado">
         <line x1={xOf(0)} x2={xOf(0)} y1={chartTop} y2={rows.length * rowH + chartTop} stroke={c.faint} strokeDasharray="2 4" />

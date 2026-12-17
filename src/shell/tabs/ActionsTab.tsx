@@ -140,7 +140,11 @@ export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
           <Typography variant="caption" sx={{ color: c.faint, display: 'block', mt: 0.75 }}>
             On its own it improves EV in <Box component="span" sx={{ color: ac.positiveGainShare > 0.5 ? c.teal : c.mute }}>{(ac.positiveGainShare * 100).toFixed(0)}%</Box> of worlds
             (mean {ac.meanGain >= 0 ? '+' : ''}{ac.meanGain.toFixed(3)}) · the single best lever in {(ac.bestLeverShare * 100).toFixed(0)}%.
-            {ac.positiveGainShare > 0.9 && ac.bestLeverShare < 0.5 ? ' Helpful almost everywhere and never harmful, just usually not the top priority.' : ''}
+            {ac.positiveGainShare > 0.9 && ac.bestLeverShare < 0.5
+              ? ranking.ranked[0]?.action.id === actionId
+                ? ' It helps almost everywhere and gains the most on average, though in most individual worlds some other action edges it out.'
+                : ' It helps almost everywhere, but some other action usually helps more.'
+              : ''}
           </Typography>
         </Box>
       </Panel>

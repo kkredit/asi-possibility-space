@@ -7,7 +7,7 @@ import type { Scenario } from '@model/types';
 import { scenarioKey, type EvaluatedScenario } from '@engine/index';
 import { useBeliefs } from '@shell/store';
 import { fmtSigned } from '@viz/text';
-import { c, fonts, valueColor } from '@shell/theme';
+import { c, fonts, plainButton, valueColor } from '@shell/theme';
 
 /** Scenario key → the published threads mapped to it, named "source: title" with their link. */
 export function threadLabelsByKey(): Map<string, { name: string; url: string }[]> {
@@ -54,8 +54,11 @@ export function ScenarioThreads({ scenarios }: Props) {
     <Box>
       <Typography
         variant="overline"
+        component="button"
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        sx={{ color: c.mute, cursor: 'pointer', userSelect: 'none', '&:hover': { color: c.accent } }}
+        sx={{ ...plainButton, color: c.mute, userSelect: 'none', '&:hover': { color: c.accent } }}
       >
         {open ? '▾' : '▸'} Published scenario threads ({threads.length})
       </Typography>

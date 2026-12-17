@@ -11,6 +11,9 @@ export function InfoTip({ children, label = 'i' }: { children: ReactNode; label?
     <Tooltip title={<Box sx={{ fontFamily: fonts.body, lineHeight: 1.5, py: 0.25 }}>{children}</Box>} arrow placement="top">
       <Box
         component="span"
+        tabIndex={0}
+        role="note"
+        aria-label="More information"
         sx={{
           ml: 0.5,
           width: 15,
@@ -27,7 +30,8 @@ export function InfoTip({ children, label = 'i' }: { children: ReactNode; label?
           fontStyle: 'italic',
           cursor: 'help',
           lineHeight: 1,
-          '&:hover': { color: c.bone, borderColor: c.faint },
+          '&:hover, &:focus-visible': { color: c.bone, borderColor: c.faint },
+          '&:focus-visible': { outline: `2px solid ${c.accent}`, outlineOffset: 2 },
         }}
       >
         {label}
