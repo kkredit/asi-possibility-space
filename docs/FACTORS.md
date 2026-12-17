@@ -19,7 +19,7 @@ modulates one).
 | 1 | Orthogonality | objective | 2 | top gate: benign-attractor vs misalignment-default |
 | 2 | Alignment tractability | objective | 3 | difficulty in principle |
 | 3 | Offense/defense balance | objective | 3 | does one defector end everyone |
-| 4 | Takeoff speed | objective | 3 | calendar time to react; a cause of 5–7 |
+| 4 | Takeoff speed | contingent | 3 | calendar time to react; a cause of 5–7 |
 | 5 | Power concentration | influenceable | 2 | few actors vs proliferated |
 | 6 | Alignment solved in time | influenceable | 2 | gate: did we field aligned ASI |
 | 7 | Control deployed | influenceable | 2 | gate: is a misaligned system leashed |

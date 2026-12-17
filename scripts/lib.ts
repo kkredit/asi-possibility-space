@@ -7,6 +7,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
+  isConditionFactor,
   actionJoint,
   analyze,
   applyAction,
@@ -127,16 +128,16 @@ export function powerGap(cond: Pins, weights: ValueVector): number {
 }
 
 /**
- * The objective-world distribution (the "conditions" space): for every joint
- * assignment of the objective factors, its probability under the baseline world
+ * The condition-world distribution: for every joint assignment of the objective
+ * and contingent factors, its probability under the baseline world
  * and the pins that select it.
  */
-export function objectiveWorlds(): {
+export function conditionWorlds(): {
   worlds: string[];
   worldProb: Record<string, number>;
   worldPins: Record<string, Pins>;
 } {
-  const objIds = dataset.factors.filter((f) => f.kind === 'objective').map((f) => f.id);
+  const objIds = dataset.factors.filter(isConditionFactor).map((f) => f.id);
   const scenarios = analyzeWorld(world0).scenarios;
   const wKey = (s: Scenario) => objIds.map((id) => s[id]).join('|');
   const worldProb: Record<string, number> = {};
@@ -150,17 +151,17 @@ export function objectiveWorlds(): {
 }
 
 /**
- * Per objective world, each action's conditional-mean EV gain at baseline: the
+ * Per condition world, each action's conditional-mean EV gain at baseline: the
  * post-action joint conditioned on the world, minus the baseline joint conditioned
  * on it. The same quantity the Actions tab's conditions view aggregates.
  */
-export function objectiveWorldGains(): {
+export function conditionWorldGains(): {
   worlds: string[];
   worldProb: Record<string, number>;
   worldPins: Record<string, Pins>;
   gain: Record<string, Record<string, number>>;
 } {
-  const ow = objectiveWorlds();
+  const ow = conditionWorlds();
   const baseByWorld: Record<string, number> = {};
   for (const w of ow.worlds) baseByWorld[w] = condMean(world0, ow.worldPins[w]);
   const gain: Record<string, Record<string, number>> = {};

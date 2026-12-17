@@ -191,7 +191,7 @@ evaluated per world; tractability's rule is a table. The multipliers are fixed
 content; alignment's `baseOdds` was fitted to the presets' stated views with every
 multiplier held fixed. At the default beliefs the model computes tractability
 ≈ {easy .26, hard .54, near-impossible .20}, alignment in time ≈ .67, control
-≈ .63 and concentrated power ≈ .51; the headline EV is **+0.220** and p(doom)
+≈ .63 and concentrated power ≈ .51; the headline EV is **+0.240** and p(doom)
 **23.8%**. [`causal.test.ts`](../src/engine/causal.test.ts) checks that the rules
 form a DAG in order, that the joint is a distribution whose roots carry their
 credences, and that children respond to their causes.

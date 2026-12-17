@@ -15,43 +15,41 @@ For each objective factor we condition on each possible answer (weighted by its 
 
 | Objective question | P(changes top action) | P(changes priorities) | EVPI | what a resolution changes |
 |---|---:|---:|---:|---|
-| Alignment tractability (in principle) | 20% | 100% | +0.007 | Near-impossible → #1 Standardize AI control, displacing Fund scalable oversight |
-| Deceptive alignment | 100% | 100% | +0.009 | Deceptive → #1 Fund evals & model organisms, displacing Fund scalable oversight |
+| Alignment tractability (in principle) | 20% | 100% | +0.006 | Near-impossible → #1 Standardize AI control, displacing Fund scalable oversight |
+| Deceptive alignment | 100% | 100% | +0.008 | Deceptive → #1 Fund evals & model organisms, displacing Fund scalable oversight |
 | Offense/defense balance at ASI scale | 30% | 100% | +0.001 | Balanced → #1 Standardize AI control, displacing Fund scalable oversight |
 | Takeover severity | 0% | 20% | +0.000 | Subjugation → #2 Fund interpretability research, displacing Standardize AI control |
 | Orthogonality Thesis | 5% | 5% | +0.000 | Fails → #1 Standardize AI control, displacing Fund scalable oversight |
-| Takeoff speed | 0% | 0% | +0.000 | nothing (order unchanged) |
 
 **Reading it:**
 
-- **4 of 6 objective questions can change the top action.** The likeliest to: Deceptive alignment, 100% (Deceptive → #1 Fund evals & model organisms, displacing Fund scalable oversight); Offense/defense balance at ASI scale, 30% (Balanced → #1 Standardize AI control, displacing Fund scalable oversight); Alignment tractability (in principle), 20% (Near-impossible → #1 Standardize AI control, displacing Fund scalable oversight). At baseline the top two actions gain 0.0143 and 0.0134, close enough that one answer can swap them.
+- **4 of 5 objective questions can change the top action.** The likeliest to: Deceptive alignment, 100% (Deceptive → #1 Fund evals & model organisms, displacing Fund scalable oversight); Offense/defense balance at ASI scale, 30% (Balanced → #1 Standardize AI control, displacing Fund scalable oversight); Alignment tractability (in principle), 20% (Near-impossible → #1 Standardize AI control, displacing Fund scalable oversight). At baseline the top two actions gain 0.0136 and 0.0122, close enough that one answer can swap them.
 - **Takeover severity changes only the lower ranks**: worth resolving if you fund more than one priority.
-- Nothing changes in the action ordering for **Takeoff speed**: however decisive scientifically, these are for forecasting, not for choosing.
-- **EVPI stays small even where the top action changes.** The largest is +0.009 (Deceptive alignment), a fraction of the best action's own gain (+0.014). When an answer swaps the leader, the new leader wins by a thin margin in that world, so knowing the answer in advance buys little. Objective research has little decision value here because the options it reshuffles are nearly tied.
+- **EVPI stays small even where the top action changes.** The largest is +0.008 (Deceptive alignment), a fraction of the best action's own gain (+0.014). When an answer swaps the leader, the new leader wins by a thin margin in that world, so knowing the answer in advance buys little. Objective research has little decision value here because the options it reshuffles are nearly tied.
 
 ---
 
 ## 2. Actions ranked by likelihood to improve EV
 
-Point-estimate EV gain at baseline beliefs is one number; it hides *how reliably* an action helps. Here we roll over the whole distribution of ways the objective questions could resolve (every joint assignment of the 6 objective factors, weighted by its baseline probability), and for each action measure the conditional-mean EV gain in each such world.
+Point-estimate EV gain at baseline beliefs is one number; it hides *how reliably* an action helps. Here we roll over the whole distribution of ways the conditions could resolve (every joint assignment of the 5 objective factors and the contingent ones, weighted by its baseline probability), and for each action measure the conditional-mean EV gain in each such world.
 
-Across **216** objective-world resolutions:
+Across **216** resolutions:
 
 | Action | E[EV gain] | P(improves) | P(improves ≥ 0.02) | P(is the top lever) | gain range |
 |---|---:|---:|---:|---:|---|
-| Fund scalable oversight | +0.014 | 100% | 27% | 15% | +0.000 … +0.035 |
-| Standardize AI control | +0.013 | 100% | 11% | 33% | +0.000 … +0.234 |
-| Fund interpretability research | +0.012 | 100% | 24% | 0% | +0.000 … +0.031 |
-| Fund evals & model organisms | +0.012 | 100% | 28% | 42% | +0.000 … +0.036 |
-| Compute-governance / coordination regime | +0.008 | 100% | 0% | 7% | +0.001 … +0.015 |
+| Fund scalable oversight | +0.014 | 100% | 27% | 15% | +0.000 … +0.034 |
+| Standardize AI control | +0.012 | 100% | 11% | 33% | +0.000 … +0.219 |
+| Fund interpretability research | +0.012 | 100% | 24% | 0% | +0.000 … +0.030 |
+| Fund evals & model organisms | +0.011 | 100% | 28% | 42% | +0.000 … +0.035 |
+| Compute-governance / coordination regime | +0.007 | 100% | 0% | 7% | +0.001 … +0.014 |
 | Fund agent foundations & guarantees | +0.004 | 100% | 0% | 0% | +0.000 … +0.010 |
-| Broaden frontier access (open-source / antitrust) | −0.016 | 6% | 0% | 3% | −0.048 … +0.009 |
+| Broaden frontier access (open-source / antitrust) | −0.015 | 6% | 0% | 3% | −0.048 … +0.009 |
 
 **Reading it:**
 
-- **E[EV gain] is the baseline gain.** No action moves an objective factor, so averaging an action's gain over the objective worlds gives back its single-point gain. What this table adds is the spread.
+- **E[EV gain] is the baseline gain.** No action moves one of these factors, so averaging an action's gain over these worlds gives back its single-point gain. What this table adds is the spread.
 - **Fund evals & model organisms** is the top lever in 42% of resolutions, **Standardize AI control** in 33%, **Fund scalable oversight** in 15%. Fund interpretability research, Fund agent foundations & guarantees never top a world, though each helps in most.
-- **Standardize AI control** has the widest range: its best world gains +0.234, far above its mean of +0.013. A lever like this is a poor default and a strong conditional bet; ACTION-CONDITIONS.md says which worlds those are.
+- **Standardize AI control** has the widest range: its best world gains +0.219, far above its mean of +0.012. A lever like this is a poor default and a strong conditional bet; ACTION-CONDITIONS.md says which worlds those are.
 - **Not every lever is a free lunch.** Broaden frontier access (open-source / antitrust) (worst case −0.048, helps in 6%) can *lower* EV. Every other action helps in every resolution.
 
 ---

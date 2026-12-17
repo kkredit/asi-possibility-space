@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Box, FormControl, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { dataset } from '@model/dataset';
 import type { FactorId, StateId } from '@model/types';
-import type { ActionMetric } from '@engine/index';
+import { isConditionFactor, type ActionMetric } from '@engine/index';
 import type { Beliefs } from '@shell/compute/jobs';
 import { useJob } from '@shell/compute/useJob';
 import { Calculating, Panel } from '@shell/Panel';
@@ -19,8 +19,8 @@ const stateSelectSx = { fontFamily: fonts.display, fontSize: '0.84rem' };
 /**
  * Everything about ACTIONS: which lever is best at your current beliefs (the ranking),
  * and — for a chosen action — under what conditions it's the best lever / how much it
- * helps on its own. Conditions are the objective factors (the exogenous facts no action
- * moves); each action is scored as an intervention on the active joint.
+ * helps on its own. Conditions are the objective and contingent factors (what no action
+ * here moves); each action is scored as an intervention on the active joint.
  */
 export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
   // Follows the top-ranked action until the user picks one.
@@ -29,7 +29,7 @@ export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
   const [metric, setMetric] = useState<ActionMetric>('gain');
   const { data } = useJob('actionsTab', [beliefs, pickedAction, metric]);
 
-  const sweepable = useMemo(() => dataset.factors.filter((f) => f.kind === 'objective'), []);
+  const sweepable = useMemo(() => dataset.factors.filter(isConditionFactor), []);
   const [sweep, setSweep] = useState<{ factor: FactorId; state: StateId } | null>(null);
   const sweepFactorId =
     sweep && sweepable.some((f) => f.id === sweep.factor)
@@ -109,10 +109,10 @@ export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
             <Box component="span" sx={{ color: c.teal, mx: 0.5 }}>{action.label}</Box>
             is
             <InfoTip>
-              For each setting of the <em>objective</em> factors (the exogenous facts no action can move),
+              For each setting of the <em>objective</em> and <em>contingent</em> factors (the conditions no action here moves),
               this action's conditional-mean EV gain is compared to the best alternative action (floored at
               doing nothing). "Best lever" = it beats every alternative there; the absolute view compares it
-              to doing nothing. Each action is applied as an intervention on your current joint: it moves its target and whatever that target causes, and leaves the objective facts as they are.
+              to doing nothing. Each action is applied as an intervention on your current joint: it moves its target and whatever that target causes, and leaves those conditions as they are.
               {Object.keys(pins).length > 0 ? ` Holding fixed the ${Object.keys(pins).length} condition(s) you pinned in Beliefs.` : ''}
             </InfoTip>
           </Typography>
@@ -133,7 +133,7 @@ export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
             <Typography sx={{ fontFamily: fonts.mono, fontSize: '1.05rem', color: c.bone }}>
               {(ac.favorableShare * 100).toFixed(0)}%
               <Box component="span" sx={{ fontSize: '0.78rem', color: c.mute, ml: 0.75 }}>
-                {metric === 'gain' ? 'of objective worlds where it improves EV' : 'of objective worlds where it’s the best lever'}
+                {metric === 'gain' ? 'of these worlds where it improves EV' : 'of these worlds where it’s the best lever'}
               </Box>
             </Typography>
           </Stack>
@@ -164,7 +164,7 @@ export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
       <SweepPanel
         info={
             <>
-              Sweeps your credence in one objective factor-state from 0 to 100% and traces the{' '}
+              Sweeps your credence in one condition's state from 0 to 100% and traces the{' '}
               {metric === 'gain' ? "action's absolute EV gain vs. doing nothing" : "action's mean margin over the next-best alternative"},
               marking the break-even credence where the verdict flips.
             </>

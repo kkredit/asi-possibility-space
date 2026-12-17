@@ -213,7 +213,7 @@ export const presets: KnownPreset[] = [
       'Absent binding regulation, puts the odds of losing control to superintelligence above 90%; his priority is a treaty prohibiting its development until safety is proven and the public consents.',
     pdoom: '>90% if unregulated',
     reconciliation:
-      'His >90% figure is explicit about unregulated conditions. The credences below marginalize over his own modest hope that a coordination regime emerges, the same way Kokotajlo\'s stated number already weighs a race branch against a slowdown branch, so model-implied takeover-total lands in the mid-sixties rather than at the pure no-regulation ceiling. His negative technical outlook on tractability and oversight carries through unchanged.',
+      'His >90% figure is explicit about unregulated conditions. The credences below marginalize over his own modest hope that a coordination regime emerges, the same way Kokotajlo\'s stated number already weighs a race branch against a slowdown branch, so model-implied takeover-total lands in the high sixties rather than at the pure no-regulation ceiling. His negative technical outlook on tractability and oversight carries through unchanged.',
     credences: {
       orthogonality: { holds: 0.85, fails: 0.15 },
       tractability: { easy: 0.02, hard: 0.28, nearImpossible: 0.7 },
@@ -413,7 +413,7 @@ export const presets: KnownPreset[] = [
       'Shares AI 2027\'s fast-takeoff, power-concentration, weak-coordination framing: about two-in-three odds of AI takeover if the companies do not slow down. Still more optimistic than Kokotajlo that empirical iteration plus a conceptual insight gives alignment a real chance.',
     pdoom: '~67% takeover if no slowdown (~40% of takeovers end in extinction)',
     reconciliation:
-      'His 2026 numbers are conditional: ~67% takeover if the companies do not slow down, and ~40% extinction given takeover, which pins the takeover-severity split at 40/60. The model weighs his no-slowdown branch against his modest odds of a coordination regime, so takeover total lands in the high fifties, between his conditional ~67% and his earlier unconditional ~50%, and extinction lands in the mid-twenties, close to his earlier ~25%.',
+      'His 2026 numbers are conditional: ~67% takeover if the companies do not slow down, and ~40% extinction given takeover, which pins the takeover-severity split at 40/60. The model weighs his no-slowdown branch against his modest odds of a coordination regime, so takeover total lands in the low sixties, between his conditional ~67% and his earlier unconditional ~50%, and extinction lands in the mid-twenties, close to his earlier ~25%.',
     credences: {
       orthogonality: { holds: 0.9, fails: 0.1 },
       tractability: { easy: 0.1, hard: 0.65, nearImpossible: 0.25 },
@@ -612,7 +612,7 @@ export const presets: KnownPreset[] = [
       'Alignment is a hard but tractable technical problem, and failure most likely emerges gradually across many systems. Long known for arguing takeoff would be continuous and slow, by late 2026 he sees "a high risk of an AI takeover within the next three years" and about a coin flip on the fastest development path.',
     pdoom: '~10% takeover in the next year; "coin flip" on the fastest path (2023: ~22% takeover)',
     reconciliation:
-      'His 2023 split (~22% takeover, ~46% "irreversibly messed up") has moved up: in late 2026 he gives ~10% takeover risk within a year alone and a coin flip on the fastest trajectory. The credences average that fast path with slower, more careful ones, so model takeover total lands in the mid-thirties. Extinction mass stays well below it because his whimper failures leave humans alive, and the remainder shows up as alive-but-disempowered mass.',
+      'His 2023 split (~22% takeover, ~46% "irreversibly messed up") has moved up: in late 2026 he gives ~10% takeover risk within a year alone and a coin flip on the fastest trajectory. The credences average that fast path with slower, more careful ones, so model takeover total lands in the high thirties. Extinction mass stays well below it because his whimper failures leave humans alive, and the remainder shows up as alive-but-disempowered mass.',
     credences: {
       orthogonality: { holds: 0.8, fails: 0.2 },
       tractability: { easy: 0.35, hard: 0.55, nearImpossible: 0.1 },
@@ -1198,7 +1198,7 @@ export const presets: KnownPreset[] = [
       'AI is "math, code, computers" controlled by people; it cannot want to kill us; the only real danger is slowing it down or letting incumbents capture regulators. Accelerate, and keep it open.',
     pdoom: 'rejects the framing (effectively ~0)',
     reconciliation:
-      'His rejection of the framing pins everything optimistic: near-certain legibility (\'it is math; code\'), learnable values, controllable-by-construction systems. Implied doom ~1% matches \'effectively ~0\'. Most sub-positions are inferred (accuracy ≤ 0.3) since he does not engage the technical questions.',
+      'His rejection of the framing pins everything optimistic: near-certain legibility (\'it is math; code\'), learnable values, controllable-by-construction systems. Implied doom under 1% matches \'effectively ~0\'. Most sub-positions are inferred (accuracy ≤ 0.3) since he does not engage the technical questions.',
     credences: {
       orthogonality: { holds: 0.1, fails: 0.9 },
       tractability: { easy: 0.85, hard: 0.13, nearImpossible: 0.02 },
@@ -1463,7 +1463,7 @@ export const presets: KnownPreset[] = [
       'AI is a genuine existential risk (Musk cites a ~10–20% chance of annihilation) and superintelligence is imminent, but the ~80% good-outcome upside is worth it; the safety bet is a "maximally truth-seeking" AI rather than slowing down.',
     pdoom: '~10–20% annihilation (paired with ~80% good)',
     reconciliation:
-      'Musk’s ~10–20% annihilation pins the extinction mass, and his language is terminal, so severity leans extinction; the model lands in the middle of his stated range with a modest disempowerment band. Sparse sourcing keeps most other cells inferred.',
+      'Musk’s ~10–20% annihilation pins the extinction mass, and his language is terminal, so severity leans extinction; the model lands inside his stated range, toward its upper end, with a modest disempowerment band. Sparse sourcing keeps most other cells inferred.',
     credences: {
       orthogonality: { holds: 0.6, fails: 0.4 },
       tractability: { easy: 0.15, hard: 0.65, nearImpossible: 0.2 },

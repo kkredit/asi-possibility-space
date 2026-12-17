@@ -159,9 +159,10 @@ describe('action conditions', () => {
     }
   });
 
-  it('cruxes cover only the objective (condition) factors', () => {
+  it('cruxes cover the objective and contingent factors, never an influenceable one', () => {
     const a = runA();
-    const objIds = new Set(dataset.factors.filter((f) => f.kind === 'objective').map((f) => f.id));
+    const objIds = new Set(dataset.factors.filter((f) => f.kind !== 'influenceable').map((f) => f.id));
+    expect(objIds.has('takeoff')).toBe(true);
     expect(a.cruxes.length).toBe(objIds.size);
     for (const cx of a.cruxes) expect(objIds.has(cx.factorId)).toBe(true);
   });

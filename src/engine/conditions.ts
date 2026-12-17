@@ -436,9 +436,14 @@ interface ActionWorld {
   gain: number;
 }
 
-/** The objective factors we condition on (minus any already pinned in `given`). */
+/** Whether a factor is a condition actions are judged under: one our choices barely move. */
+export function isConditionFactor(factor: { kind: string }): boolean {
+  return factor.kind !== 'influenceable';
+}
+
+/** The condition factors (minus any already pinned in `given`). */
 function conditionFactorIds(dataset: Dataset, given: Pins): FactorId[] {
-  return dataset.factors.filter((f) => f.kind === 'objective' && given[f.id] === undefined).map((f) => f.id);
+  return dataset.factors.filter((f) => isConditionFactor(f) && given[f.id] === undefined).map((f) => f.id);
 }
 
 /**
@@ -519,8 +524,8 @@ function computeActionWorlds(
       pinsByKey[key] = p;
     }
   }
-  // Intervene ONCE per action (not per objective-world): actions never move the
-  // objective factors, so conditioning the post-action joint on a world via
+  // Intervene ONCE per action (not per condition-world): no action moves a
+  // condition factor, so conditioning the post-action joint on a world via
   // analyze's pins is the action's effect within that world.
   const shifted = dataset.actions.map((a) => ({
     id: a.id,

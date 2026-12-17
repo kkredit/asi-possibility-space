@@ -93,10 +93,10 @@ const factorDefs: { [F in KnownFactorId]: FactorDef<F> } = {
   },
   takeoff: {
     label: 'Takeoff speed',
-    kind: 'objective',
+    kind: 'contingent',
     question: 'How abruptly does capability cross from roughly-human to decisively-superhuman?',
     description:
-      'A fact about how the technology scales: a fast (hard) takeoff leaves little calendar time to react and tends to hand a decisive advantage to whoever crosses first; a slow (soft) takeoff lets oversight, alignment, control, and other actors keep pace. Strongly coupled to power concentration (fast ⇒ concentrated) and to whether alignment/control land in time.',
+      'Set partly by how the technology scales and partly by investment, compute supply and policy, none of which we steer much: a fast (hard) takeoff leaves little calendar time to react and tends to hand a decisive advantage to whoever crosses first; a slow (soft) takeoff lets oversight, alignment, control, and other actors keep pace. Strongly coupled to power concentration (fast ⇒ concentrated) and to whether alignment/control land in time.',
     states: {
       fast: { label: 'Fast', blurb: 'hard takeoff, months/weeks; little time to react' },
       medium: { label: 'Medium', blurb: 'a few years; oversight strains to keep pace' },
@@ -408,15 +408,15 @@ const baseCells: CachedCell[] = [
   // (no, no) — argument (D) DOOM. Vary offense/defense × concentration and confirm
   // it barely matters: the killer is the uncontained ASI, not human geopolitics.
   cell('holds', 'hard', 'offense', 'concentrated', 'no', 'no', [-0.95, -0.92, -0.5, -0.95],
-    'A single uncontained, misaligned superintelligence takes over and pursues goals indifferent to us; concentration just names the one uncontested winner. Humanity is disempowered and extinguished.', 0.7),
+    'A single uncontained, misaligned superintelligence takes over and pursues goals indifferent to us; concentration just names the one uncontested winner. Humanity loses all say over its future.', 0.7),
   cell('holds', 'hard', 'balanced', 'concentrated', 'no', 'no', [-0.95, -0.92, -0.48, -0.95],
-    'As the offense-dominant twin: an uncontained misaligned-ASI takeover does not hinge on the balance of power *between humans*; the lethal actor is the AI. Extinction.', 0.7),
+    'As the offense-dominant twin: an uncontained misaligned-ASI takeover does not hinge on the balance of power *between humans*; the lethal actor is the AI.', 0.7),
   cell('holds', 'hard', 'defense', 'concentrated', 'no', 'no', [-0.93, -0.9, -0.45, -0.93],
     'Defense-dominance among human actors scarcely helps when the threat comes from within: the uncontained ASI. Near-total loss, at most marginally slower.', 0.65),
   cell('holds', 'hard', 'offense', 'diffuse', 'no', 'no', [-0.96, -0.92, -0.55, -0.96],
     'Several uncontained misaligned ASIs in an offense-dominant world: a fast, chaotic takeover and end.', 0.7),
   cell('holds', 'hard', 'balanced', 'diffuse', 'no', 'no', [-0.95, -0.92, -0.52, -0.95],
-    'Multiple uncontained misaligned ASIs; the human offense/defense balance is a rounding error against superintelligent disempowerment. Extinction.', 0.7),
+    'Multiple uncontained misaligned ASIs; the human offense/defense balance is a rounding error against superintelligent disempowerment.', 0.7),
   cell('holds', 'hard', 'defense', 'diffuse', 'no', 'no', [-0.94, -0.9, -0.5, -0.94],
     'Proliferated, uncontained misaligned ASIs even in a defense-dominant world: defenses tuned to human adversaries do not hold against the systems themselves. We lose.', 0.65),
 
@@ -477,15 +477,15 @@ const baseCells: CachedCell[] = [
 
   // (no, no) — DOOM, slightly worse than Group 1: a deeply misaligned system.
   cell('holds', 'nearImpossible', 'offense', 'concentrated', 'no', 'no', [-0.96, -0.93, -0.53, -0.96],
-    'Orthogonality holds, alignment is near-impossible and unsolved, and there is no effective control. A misaligned superintelligence pursues goals indifferent to us. Humanity is disempowered and extinguished.', 0.7),
+    'Orthogonality holds, alignment is near-impossible and unsolved, and there is no effective control. A misaligned superintelligence pursues goals indifferent to us. Humanity loses all say over its future.', 0.7),
   cell('holds', 'nearImpossible', 'balanced', 'concentrated', 'no', 'no', [-0.96, -0.93, -0.52, -0.96],
-    'Deeply misaligned and uncontained in a few hands; the human offense/defense balance is irrelevant to a takeover. Extinction.', 0.7),
+    'Deeply misaligned and uncontained in a few hands; the human offense/defense balance is irrelevant to a takeover.', 0.7),
   cell('holds', 'nearImpossible', 'defense', 'concentrated', 'no', 'no', [-0.95, -0.92, -0.5, -0.95],
     'Defense-dominance cannot defend against the uncontained, deeply-misaligned system itself. We lose.', 0.68),
   cell('holds', 'nearImpossible', 'offense', 'diffuse', 'no', 'no', [-0.97, -0.93, -0.58, -0.97],
     'Many deeply-misaligned, uncontained ASIs in an offense-dominant world, the worst doom corner: fast, total, and with elevated suffering risk in the chaos.', 0.7),
   cell('holds', 'nearImpossible', 'balanced', 'diffuse', 'no', 'no', [-0.96, -0.93, -0.55, -0.96],
-    'Proliferated deeply-misaligned uncontained ASIs; balance among humans is moot. Extinction with substantial suffering risk.', 0.7),
+    'Proliferated deeply-misaligned uncontained ASIs; balance among humans is moot, and the chaos carries substantial suffering risk.', 0.7),
   cell('holds', 'nearImpossible', 'defense', 'diffuse', 'no', 'no', [-0.95, -0.92, -0.52, -0.95],
     'Even defense-dominant, proliferated uncontained misaligned ASIs overwhelm human-tuned defenses. We lose.', 0.68),
 
@@ -584,7 +584,7 @@ const baseCells: CachedCell[] = [
 
   // (no, no) — DOOM, marginally softened: the misalignment is milder / more correctable.
   cell('holds', 'easy', 'offense', 'concentrated', 'no', 'no', [-0.9, -0.89, -0.45, -0.9],
-    'Alignment was easy but fumbled (a race / coordination own-goal) and left uncontained; one milder-but-misaligned ASI still takes over, marginally less total than the hard case, still extinction-level.', 0.6),
+    'Alignment was easy but fumbled (a race / coordination own-goal) and left uncontained; one milder-but-misaligned ASI still takes over, marginally less total than the hard case, still a complete loss of control.', 0.6),
   cell('holds', 'easy', 'balanced', 'concentrated', 'no', 'no', [-0.9, -0.89, -0.43, -0.9],
     'Easy-but-undeployed alignment, uncontained, concentrated: a correctable misalignment we failed to correct; near-total loss, a touch less severe than the hard case.', 0.6),
   cell('holds', 'easy', 'defense', 'concentrated', 'no', 'no', [-0.88, -0.87, -0.4, -0.88],
@@ -809,6 +809,8 @@ const severityClause: Record<StateOf<'takeoverSeverity'>, string> = {
     ' The takeover ends in subjugation rather than extermination: humanity persists, permanently disempowered, at the system’s sufferance.',
 };
 
+const EXTINCTION_SUFFERING_FLOOR = -0.25;
+
 function expandSeverity(base: CachedCell): CachedCell[] {
   const takeover = isTakeover(base.scenario);
   const { survival, agency, suffering, flourishing } = base.outcome.value;
@@ -825,8 +827,11 @@ function expandSeverity(base: CachedCell): CachedCell[] {
       make('subjugation', tuple, base.outcome.narrative, conf),
     ];
   }
+  // With nobody left, survival carries the loss; suffering keeps only the takeover
+  // itself and the tail risk of suffering minds created afterwards.
+  const extinct: ValueTuple = [survival, agency, Math.max(suffering, EXTINCTION_SUFFERING_FLOOR), flourishing];
   return [
-    make('extinction', tuple, `${base.outcome.narrative}${severityClause.extinction}`, conf),
+    make('extinction', extinct, `${base.outcome.narrative}${severityClause.extinction}`, conf),
     make('subjugation', shiftTuple(tuple, severityDelta), `${base.outcome.narrative}${severityClause.subjugation}`, Math.max(0.25, conf - 0.05)),
   ];
 }

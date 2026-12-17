@@ -29,7 +29,7 @@ import {
   baselineActionJoints,
   condMean,
   docLines,
-  objectiveWorldGains,
+  conditionWorldGains,
   pct,
   sev,
   stateLabel,
@@ -149,10 +149,10 @@ P('---');
 P();
 P('## 2. Actions ranked by likelihood to improve EV');
 P();
-P(`Point-estimate EV gain at baseline beliefs is one number; it hides *how reliably* an action helps. Here we roll over the whole distribution of ways the objective questions could resolve (every joint assignment of the ${objectives.length} objective factors, weighted by its baseline probability), and for each action measure the conditional-mean EV gain in each such world.`);
+P(`Point-estimate EV gain at baseline beliefs is one number; it hides *how reliably* an action helps. Here we roll over the whole distribution of ways the conditions could resolve (every joint assignment of the ${objectives.length} objective factors and the contingent ones, weighted by its baseline probability), and for each action measure the conditional-mean EV gain in each such world.`);
 P();
 
-const { worlds, worldProb, gain } = objectiveWorldGains();
+const { worlds, worldProb, gain } = conditionWorldGains();
 
 type ActionStat = {
   id: string;
@@ -197,7 +197,7 @@ for (const w of worlds) {
 }
 stats.sort((a, b) => b.eGain - a.eGain);
 
-P(`Across **${worlds.length}** objective-world resolutions:`);
+P(`Across **${worlds.length}** resolutions:`);
 P();
 P(`| Action | E[EV gain] | P(improves) | P(improves ≥ ${EPS}) | P(is the top lever) | gain range |`);
 P('|---|---:|---:|---:|---:|---|');
@@ -209,7 +209,7 @@ P('**Reading it:**');
 P();
 const byTop = [...stats].sort((a, b) => b.pTop - a.pTop);
 const neverTop = stats.filter((s) => s.pTop <= 0);
-P(`- **E[EV gain] is the baseline gain.** No action moves an objective factor, so averaging an action's gain over the objective worlds gives back its single-point gain. What this table adds is the spread.`);
+P(`- **E[EV gain] is the baseline gain.** No action moves one of these factors, so averaging an action's gain over these worlds gives back its single-point gain. What this table adds is the spread.`);
 P(`- **${actionLabel(byTop[0].id)}** is the top lever in ${pct(byTop[0].pTop)} of resolutions, **${actionLabel(byTop[1].id)}** in ${pct(byTop[1].pTop)}${byTop[2].pTop > 0 ? `, **${actionLabel(byTop[2].id)}** in ${pct(byTop[2].pTop)}` : ''}.${neverTop.length ? ` ${neverTop.map((s) => actionLabel(s.id)).join(', ')} never top${neverTop.length === 1 ? 's' : ''} a world, though ${neverTop.length === 1 ? 'it helps' : 'each helps'} in most.` : ''}`);
 const wide = [...stats].sort((a, b) => b.max - a.max)[0];
 if (wide.id !== byTop[0].id) {

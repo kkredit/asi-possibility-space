@@ -116,7 +116,7 @@ takeoff: ['fast', 'medium', 'slow'],
 // dataset.ts factorDefs — keyed by factor id, states keyed by state id:
 takeoff: {
   label: 'Takeoff speed',
-  kind: 'objective',           // see below
+  kind: 'contingent',          // see below
   question: '…',
   description: '…',
   states: { fast: { label: 'Fast', blurb: '…' }, … },  // ≤ 3 states (all required)

@@ -13,19 +13,19 @@
 
 At the default beliefs and default weights (survival 0.6, suffering 0.5, agency 0.15, flourishing 0.3):
 
-- **Expected value:** +0.220 (scale −1…+1)
-- **Extinction mass** P(survival < −0.5): **23.8%** · **s-risk mass** P(suffering < −0.5): **14.2%** · **agency-loss mass** P(agency < −0.5): **28.6%**
+- **Expected value:** +0.240 (scale −1…+1)
+- **Extinction mass** P(survival < −0.5): **23.8%** · **s-risk mass** P(suffering < −0.5): **1.0%** · **agency-loss mass** P(agency < −0.5): **28.6%**
 - **Action ranking (EV gain vs. no action):**
 
   | rank | action | EV gain |
   |---|---|---:|
   | 1 | Fund scalable oversight | +0.014 |
-  | 2 | Standardize AI control | +0.013 |
+  | 2 | Standardize AI control | +0.012 |
   | 3 | Fund interpretability research | +0.012 |
-  | 4 | Fund evals & model organisms | +0.012 |
-  | 5 | Compute-governance / coordination regime | +0.008 |
+  | 4 | Fund evals & model organisms | +0.011 |
+  | 5 | Compute-governance / coordination regime | +0.007 |
   | 6 | Fund agent foundations & guarantees | +0.004 |
-  | 7 | Broaden frontier access (open-source / antitrust) | −0.016 |
+  | 7 | Broaden frontier access (open-source / antitrust) | −0.015 |
 
 So the headline lever is **Fund scalable oversight**, with **Standardize AI control** as runner-up.
 
@@ -33,17 +33,17 @@ So the headline lever is **Fund scalable oversight**, with **Standardize AI cont
 
 The full tables are below; these are the results that most defy first intuition.
 
-1. **The top of the ranking is a near-tie, so values and beliefs decide it.** At baseline *Fund scalable oversight* (+0.014) leads *Standardize AI control* (+0.013) by 0.001. 1 of 5 value profiles (§1) and 4 of 11 forced beliefs (§2) put a different action first: alignment is near-impossible → *Standardize AI control*; orthogonality fails (benign by default) → *Standardize AI control*; systems will be faithful → *Standardize AI control*; power will be concentrated → *Standardize AI control*. Every action gets the same push strength, so the ranking compares what a like-sized push buys on each lever, and those levers differ enough that the answer depends on what you believe.
+1. **The top of the ranking is a near-tie, so values and beliefs decide it.** At baseline *Fund scalable oversight* (+0.014) leads *Standardize AI control* (+0.012) by 0.001. 1 of 5 value profiles (§1) and 4 of 11 forced beliefs (§2) put a different action first: alignment is near-impossible → *Standardize AI control*; orthogonality fails (benign by default) → *Standardize AI control*; systems will be faithful → *Standardize AI control*; power will be concentrated → *Standardize AI control*. Every action gets the same push strength, so the ranking compares what a like-sized push buys on each lever, and those levers differ enough that the answer depends on what you believe.
 
-2. **Alignment research pays most when alignment is hard, less when it is easy or near-impossible.** The best research bet gains +0.017 if you are sure alignment is hard, +0.013 if easy and +0.009 if near-impossible. Easy worlds are already likely to align in time, so there is little left to buy; near-impossible worlds cut the odds of aligning in time so far that better research has little to multiply. In the near-impossible case *Standardize AI control* takes the top slot (+0.044): when the problem may not be solvable, the leash is worth more than the research.
+2. **Alignment research pays most when alignment is hard, less when it is easy or near-impossible.** The best research bet gains +0.016 if you are sure alignment is hard, +0.012 if easy and +0.009 if near-impossible. Easy worlds are already likely to align in time, so there is little left to buy; near-impossible worlds cut the odds of aligning in time so far that better research has little to multiply. In the near-impossible case *Standardize AI control* takes the top slot (+0.039): when the problem may not be solvable, the leash is worth more than the research.
 
-3. **Learning the answers moves the forecast far more than any action does, yet barely changes the plan.** The objective question with the largest stake is **Alignment tractability (in principle)**: learning its answer revises EV by 0.305 on average, 21× the best action's gain of +0.014. The Orthogonality Thesis has a wide swing (0.430) but a stake of only 0.041, because the default beliefs are 95% sure it holds. Yet RESEARCH-PRIORITIES.md §1 finds the expected value of *perfect* information on any one objective question is tiny: the answers reshuffle a near-tied ranking more than they open up a better plan.
+3. **Learning the answers moves the forecast far more than any action does, yet barely changes the plan.** The objective question with the largest stake is **Alignment tractability (in principle)**: learning its answer revises EV by 0.290 on average, 21× the best action's gain of +0.014. The Orthogonality Thesis has a wide swing (0.409) but a stake of only 0.039, because the default beliefs are 95% sure it holds. Yet RESEARCH-PRIORITIES.md §1 finds the expected value of *perfect* information on any one objective question is tiny: the answers reshuffle a near-tied ranking more than they open up a better plan.
 
-4. **Deception decides whether control is worth funding.** Convinced systems will be faithful, *Standardize AI control* is the #1 action (+0.029); convinced deception is the default, it drops to #6 (+0.003) and *Fund scalable oversight* leads. A deceptive control world is valued as its doom sibling (the leash watched a mask), so more control buys almost nothing there.
+4. **Deception decides whether control is worth funding.** Convinced systems will be faithful, *Standardize AI control* is the #1 action (+0.026); convinced deception is the default, it drops to #6 (+0.003) and *Fund scalable oversight* leads. A deceptive control world is valued as its doom sibling (the leash watched a mask), so more control buys almost nothing there.
 
-5. **Power concentration splits on values.** Under the default weights a concentrated frontier scores +0.155 better than a diffuse one, so *Broaden frontier access (open-source / antitrust)* ranks #7 of 7 (−0.016), the only action that lowers EV. Weigh only agency and the gap is −0.346: the same action is #1 (+0.020). Concentration buys survival and suffering safety and costs self-determination; which lever is "good" here depends on which you weigh (§7).
+5. **Power concentration splits on values.** Under the default weights a concentrated frontier scores +0.152 better than a diffuse one, so *Broaden frontier access (open-source / antitrust)* ranks #7 of 7 (−0.015), the only action that lowers EV. Weigh only agency and the gap is −0.346: the same action is #1 (+0.020). Concentration buys survival and suffering safety and costs self-determination; which lever is "good" here depends on which you weigh (§7).
 
-6. **Deception's harm sits almost entirely in control worlds.** Averaged within each corner, switching faithful → deceptive changes value by **−0.742** in CONTROL worlds, −0.048 in ALIGNED, −0.025 in DOOM and **+0.006** in BENIGN worlds (orthogonality fails). A deceptive system under a leash is a takeover waiting to happen; a genuinely aligned one pays only a small cost for a solution won against scheming; a benign one is scheming about nothing. Control worlds hold 12.5% of the baseline mass, so that is where the deception question bites.
+6. **Deception's harm sits almost entirely in control worlds.** Averaged within each corner, switching faithful → deceptive changes value by **−0.701** in CONTROL worlds, −0.048 in ALIGNED, −0.020 in DOOM and **+0.006** in BENIGN worlds (orthogonality fails). A deceptive system under a leash is a takeover waiting to happen; a genuinely aligned one pays only a small cost for a solution won against scheming; a benign one is scheming about nothing. Control worlds hold 12.5% of the baseline mass, so that is where the deception question bites.
 
 ---
 
@@ -54,10 +54,10 @@ Re-rank the actions under different value weightings: someone who only wants to 
 | If you care about… | Top action | EV gain | Runner-up | #1 changes? |
 |---|---|---:|---|:---:|
 | Survival only | **Fund scalable oversight** | +0.016 | Standardize AI control | no |
-| Suffering only (s-risk) | **Fund scalable oversight** | +0.010 | Fund interpretability research | no |
+| Suffering only (s-risk) | **Fund scalable oversight** | +0.008 | Fund interpretability research | no |
 | Agency only | **Broaden frontier access (open-source / antitrust)** | +0.020 | Standardize AI control | **YES** |
 | Flourishing only | **Fund scalable oversight** | +0.017 | Standardize AI control | no |
-| S-risk-averse | **Fund scalable oversight** | +0.012 | Standardize AI control | no |
+| S-risk-averse | **Fund scalable oversight** | +0.011 | Fund interpretability research | no |
 
 *Baseline: #1 = Fund scalable oversight, #2 = Standardize AI control.*
 
@@ -69,19 +69,19 @@ Now hold the values at default and instead move one slider to 98%. A root factor
 
 | If you're convinced… | Top action | EV gain | Runner-up | #1 changes? |
 |---|---|---:|---|:---:|
-| Alignment is near-impossible | **Standardize AI control** | +0.044 | Fund scalable oversight | **YES** |
-| Alignment is hard | **Fund scalable oversight** | +0.017 | Fund evals & model organisms | no |
-| Alignment is easy | **Fund scalable oversight** | +0.013 | Fund evals & model organisms | no |
+| Alignment is near-impossible | **Standardize AI control** | +0.039 | Fund scalable oversight | **YES** |
+| Alignment is hard | **Fund scalable oversight** | +0.016 | Fund evals & model organisms | no |
+| Alignment is easy | **Fund scalable oversight** | +0.012 | Fund evals & model organisms | no |
 | Orthogonality fails (benign by default) | **Standardize AI control** | +0.004 | Broaden frontier access (open-source / antitrust) | **YES** |
-| Takeoff will be fast | **Fund scalable oversight** | +0.019 | Standardize AI control | no |
-| Takeoff will be slow | **Fund scalable oversight** | +0.010 | Standardize AI control | no |
+| Takeoff will be fast | **Fund scalable oversight** | +0.018 | Standardize AI control | no |
+| Takeoff will be slow | **Fund scalable oversight** | +0.010 | Fund interpretability research | no |
 | Deception is the default | **Fund scalable oversight** | +0.018 | Fund evals & model organisms | no |
-| Systems will be faithful | **Standardize AI control** | +0.029 | Fund scalable oversight | **YES** |
-| Power will be concentrated | **Standardize AI control** | +0.016 | Fund scalable oversight | **YES** |
-| Power will be diffuse | **Fund scalable oversight** | +0.013 | Fund interpretability research | no |
-| Offense dominates | **Fund scalable oversight** | +0.014 | Fund interpretability research | no |
+| Systems will be faithful | **Standardize AI control** | +0.026 | Fund scalable oversight | **YES** |
+| Power will be concentrated | **Standardize AI control** | +0.015 | Fund scalable oversight | **YES** |
+| Power will be diffuse | **Fund scalable oversight** | +0.012 | Fund interpretability research | no |
+| Offense dominates | **Fund scalable oversight** | +0.013 | Fund interpretability research | no |
 
-*The tractability rows: the best research bet gains +0.013 (easy), +0.017 (hard), +0.009 (near-impossible). See Headline surprise #2.*
+*The tractability rows: the best research bet gains +0.012 (easy), +0.016 (hard), +0.009 (near-impossible). See Headline surprise #2.*
 
 ---
 
@@ -91,13 +91,13 @@ EV gain hides *which* dimension an action buys and whether it costs another. For
 
 | Action | ΔEV | Δ extinction | Δ s-risk | Δ agency-loss | Δ squandered |
 |---|---:|---:|---:|---:|---:|
-| Fund interpretability research | +0.012 | −0.007 | −0.003 | −0.009 | −0.009 |
-| Fund scalable oversight | +0.014 | −0.008 | −0.004 | −0.010 | −0.010 |
-| Fund agent foundations & guarantees | +0.004 | −0.002 | −0.001 | −0.003 | −0.003 |
-| Fund evals & model organisms | +0.012 | −0.007 | −0.003 | −0.009 | −0.009 |
-| Standardize AI control | +0.013 | −0.009 | −0.007 | −0.018 | −0.012 |
-| Compute-governance / coordination regime | +0.008 | −0.003 | −0.005 | −0.004 | −0.004 |
-| Broaden frontier access (open-source / antitrust) | −0.016 | +0.001 | +0.007 | +0.000 | +0.001 |
+| Fund interpretability research | +0.012 | −0.007 | −0.000 | −0.009 | −0.009 |
+| Fund scalable oversight | +0.014 | −0.008 | −0.000 | −0.010 | −0.010 |
+| Fund agent foundations & guarantees | +0.004 | −0.002 | −0.000 | −0.003 | −0.003 |
+| Fund evals & model organisms | +0.011 | −0.007 | −0.000 | −0.009 | −0.009 |
+| Standardize AI control | +0.012 | −0.009 | +0.000 | −0.018 | −0.012 |
+| Compute-governance / coordination regime | +0.007 | −0.003 | −0.001 | −0.004 | −0.004 |
+| Broaden frontier access (open-source / antitrust) | −0.015 | +0.001 | +0.001 | +0.000 | +0.001 |
 
 *A positive number in a risk column means the action makes that specific catastrophe **more** likely, the kind of trade a single EV number conceals.*
 
@@ -137,23 +137,23 @@ And the mirror image, the factor-states that most distinguish the *worst* decile
 
 ## 5. Where forecasting pays: value of information vs. leverage
 
-The sensitivity tornado, as the Factors tab shows it. An **objective** factor is *learned*: the app conditions on each answer, and its **stake** is the expected size of the EV revision on finding out (value of information). An **influenceable** factor is *moved*: the app intervenes, and its stake is the gain still available by steering it to its best state (leverage). **Swing** is the full range across states, however unlikely the extremes. Ranked by stake:
+The sensitivity tornado, as the Factors tab shows it. An **objective** factor is *learned*: the app conditions on each answer, and its **stake** is the expected size of the EV revision on finding out (value of information). An **influenceable** or **contingent** factor is *moved*: the app intervenes, and its stake is the gain still available if it lands in its best state (leverage for an influenceable factor; for a contingent one, how much rides on a forecast we barely steer). **Swing** is the full range across states, however unlikely the extremes. Ranked by stake:
 
 | Factor | kind | stake | swing | best state | worst state |
 |---|---|---:|---:|---|---|
-| Alignment solved & deployed in time | influenceable | 0.393 | 1.122 | Yes | No |
-| Alignment tractability (in principle) | objective | 0.305 | 1.057 | Easy | Near-impossible |
-| Deceptive alignment | objective | 0.138 | 0.288 | Faithful | Deceptive |
-| Power concentration | influenceable | 0.102 | 0.207 | Concentrated | Diffuse |
-| Coordination regime | influenceable | 0.077 | 0.256 | Regime | None |
-| Offense/defense balance at ASI scale | objective | 0.050 | 0.172 | Defense-dominant | Offense-dominant |
-| Control solved & deployed | influenceable | 0.045 | 0.087 | Yes | No |
-| Orthogonality Thesis | objective | 0.041 | 0.430 | Fails | Holds |
-| Takeoff speed | objective | 0.039 | 0.193 | Slow | Fast |
-| Takeover severity | objective | 0.027 | 0.083 | Subjugation | Extinction |
+| Alignment solved & deployed in time | influenceable | 0.373 | 1.076 | Yes | No |
+| Alignment tractability (in principle) | objective | 0.290 | 1.004 | Easy | Near-impossible |
+| Deceptive alignment | objective | 0.130 | 0.272 | Faithful | Deceptive |
+| Power concentration | influenceable | 0.101 | 0.204 | Concentrated | Diffuse |
+| Takeoff speed | contingent | 0.097 | 0.191 | Slow | Fast |
+| Coordination regime | influenceable | 0.073 | 0.242 | Regime | None |
+| Offense/defense balance at ASI scale | objective | 0.049 | 0.169 | Defense-dominant | Offense-dominant |
+| Control solved & deployed | influenceable | 0.041 | 0.081 | Yes | No |
+| Orthogonality Thesis | objective | 0.039 | 0.409 | Fails | Holds |
+| Takeover severity | objective | 0.019 | 0.059 | Subjugation | Extinction |
 
-The highest-VoI *objective* question is **Alignment tractability (in principle)** (stake 0.305). Among objective factors, Offense/defense balance at ASI scale, Orthogonality Thesis, Takeoff speed, Takeover severity have small stakes: either the answer barely matters or the default beliefs are already confident about it.
-The highest-leverage *influenceable* factor is **Alignment solved & deployed in time** (stake 0.393): no action pushes it directly; actions reach it only through its causes.
+The highest-VoI *objective* question is **Alignment tractability (in principle)** (stake 0.290). Among objective factors, Offense/defense balance at ASI scale, Orthogonality Thesis, Takeover severity have small stakes: either the answer barely matters or the default beliefs are already confident about it.
+The highest-leverage *influenceable* factor is **Alignment solved & deployed in time** (stake 0.373): no action pushes it directly; actions reach it only through its causes.
 
 ---
 
@@ -161,7 +161,7 @@ The highest-leverage *influenceable* factor is **Alignment solved & deployed in 
 
 Does the best action stay best after you've already taken it, or do the levers complement each other? Take the top action, then re-rank the remaining ones with both applied.
 
-After **Fund scalable oversight** (which alone gains +0.014), the next-best lever is **Standardize AI control** (+0.013), against a *standalone* gain of +0.013. The two barely interact: each buys about what it buys alone.
+After **Fund scalable oversight** (which alone gains +0.014), the next-best lever is **Standardize AI control** (+0.012), against a *standalone* gain of +0.012. The two barely interact: each buys about what it buys alone.
 
 ---
 
@@ -171,11 +171,11 @@ A tornado row is one scalar under one set of weights. Power concentration's effe
 
 | Measured on | concentrated − diffuse | tornado rank (by stake) |
 |---|---:|---:|
-| Weighted EV (default) | +0.155 | #4 of 10 |
+| Weighted EV (default) | +0.152 | #4 of 10 |
 | Survival only | +0.175 | #4 of 10 |
-| Suffering only | +0.330 | #3 of 10 |
-| Agency only | −0.346 | #4 of 10 |
-| Flourishing only | +0.075 | #5 of 10 |
+| Suffering only | +0.319 | #3 of 10 |
+| Agency only | −0.346 | #5 of 10 |
+| Flourishing only | +0.075 | #6 of 10 |
 
 Concentration buys safety on survival and suffering and costs self-determination. *Broaden frontier access (open-source / antitrust)* is the lever that pushes toward diffuse power, which is why it is the worst action under the default weights and the best under agency-only weights.
 
@@ -183,12 +183,12 @@ Second, the gap *conditional* on the world you're in:
 
 | Condition | Δ default weights | Δ agency-only |
 |---|---:|---:|
-| marginal (no condition) | +0.155 | −0.346 |
-| takeoff = slow | +0.246 | −0.283 |
-| coordination = regime | +0.155 | −0.335 |
-| coordination = none | +0.084 | −0.441 |
+| marginal (no condition) | +0.152 | −0.346 |
+| takeoff = slow | +0.243 | −0.283 |
+| coordination = regime | +0.153 | −0.335 |
+| coordination = none | +0.081 | −0.441 |
 | a survivable world (aligned in time) | +0.259 | −0.425 |
-| doom corner | +0.025 | −0.001 |
+| doom corner | +0.007 | −0.001 |
 | aligned & slow & governed | +0.283 | −0.324 |
 
 In the doom corner the gap is near zero (−0.001 on agency): a misaligned takeover makes it moot who held power. In a survivable world it is larger (−0.425). A coordination regime shrinks the agency cost (−0.335 under a regime vs. −0.441 without one): governance checks concentrated power.

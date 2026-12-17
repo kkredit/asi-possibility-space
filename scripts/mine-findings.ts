@@ -306,7 +306,7 @@ P('---');
 P();
 P('## 5. Where forecasting pays: value of information vs. leverage');
 P();
-P('The sensitivity tornado, as the Factors tab shows it. An **objective** factor is *learned*: the app conditions on each answer, and its **stake** is the expected size of the EV revision on finding out (value of information). An **influenceable** factor is *moved*: the app intervenes, and its stake is the gain still available by steering it to its best state (leverage). **Swing** is the full range across states, however unlikely the extremes. Ranked by stake:');
+P('The sensitivity tornado, as the Factors tab shows it. An **objective** factor is *learned*: the app conditions on each answer, and its **stake** is the expected size of the EV revision on finding out (value of information). An **influenceable** or **contingent** factor is *moved*: the app intervenes, and its stake is the gain still available if it lands in its best state (leverage for an influenceable factor; for a contingent one, how much rides on a forecast we barely steer). **Swing** is the full range across states, however unlikely the extremes. Ranked by stake:');
 P();
 P('| Factor | kind | stake | swing | best state | worst state |');
 P('|---|---|---:|---:|---|---|');
