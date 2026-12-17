@@ -74,8 +74,8 @@ dependency-free SVG. Builds to a static bundle.
 
 ## Deployment
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and deploys to GitHub Pages when
-run by hand (`workflow_dispatch`); its push trigger is commented out until the repo is public. In the
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) tests, builds and deploys to GitHub Pages on
+every push to `main`, and can also be run by hand (`workflow_dispatch`). In the
 repo settings, set **Pages → Source → GitHub Actions**. The Vite
 `base` is relative (`./`), so it works under any `https://<user>.github.io/<repo>/` path without
 configuration.

@@ -276,7 +276,7 @@ export const presets: KnownPreset[] = [
     affiliation: 'Center for AI Safety',
     role: 'Center for AI Safety · executive director',
     summary:
-      'Puts his own p(doom) above 80%, up from about 20% two years earlier. Frames the central danger as an unregulated race between state and corporate actors rather than any single lab\'s alignment failure, and proposes a deterrence regime modeled on nuclear strategy in place of a voluntary pause.',
+      'Puts his own p(doom) above 80%, up from about 20% two years earlier. Frames the central danger as an unregulated race between state and corporate actors rather than any single lab\'s alignment failure, proposed a deterrence regime modeled on nuclear strategy in 2025, and since late 2026 calls for an indefinite pause on the largest frontier training runs.',
     pdoom: '>80% (up from ~20% two years earlier)',
     reconciliation:
       'His >80% figure comes from his own account of how his estimate has moved over time; the model lands in the low seventies, the same shortfall seen in Tegmark\'s conditional ceiling. The model reads his doom as takeover-heavy, reflecting his national-security framing of the risk: a decisive capability advantage seized by one actor, or lost entirely to a misaligned system. Severity splits between extinction and lasting subjugation.',
@@ -310,6 +310,7 @@ export const presets: KnownPreset[] = [
       { label: 'Natural Selection Favors AIs over Humans (Hendrycks, 2023)', url: 'https://arxiv.org/abs/2303.16200', quote: `Argues competitive pressure selects for AI traits "detrimental to society," including self-preservation and deception.` },
       { label: 'Center for AI Safety', url: 'https://www.safe.ai/' },
       { label: '@hendrycks on X (2026)', url: 'https://x.com/hendrycks/status/2123082552781218100', quote: `"Update: I'm no longer advising AI companies. I think they're too constrained to make the situation much better, so I'll stay independent until there is a meaningful slowdown or moratorium on this reckless race."` },
+      { label: 'Dan Hendrycks calls for a pause on frontier AI, Max Hodak pushes back (The Next Web, 2026)', url: 'https://thenextweb.com/news/dealbook-agi-panel-hendrycks-pause-frontier-ai-hodak-surveillance', quote: `"So now it's, we're going to need a more blunt intervention. That's how it is."` },
     ],
     factors: {
       orthogonality: { accuracy: 0.75, refs: [4], note: 'Argues evolutionary and competitive pressure select for self-preserving, power-seeking traits regardless of an AI\'s original goals, so misalignment is favored by default.' },
@@ -319,7 +320,7 @@ export const presets: KnownPreset[] = [
       powerConcentration: { accuracy: 0.6, refs: [3], note: 'Central concern: a single state or lab reaching a decisive strategic advantage is the scenario his deterrence proposal is built to prevent.' },
       alignmentInTime: { accuracy: 0.75, refs: [1], note: 'His pinned trajectory: p(doom) above 80%, up from about 20% two years earlier.' },
       controlDeployed: { accuracy: 0.4, note: 'No detailed technical position on deployed containment; his proposals operate at the state level (deterrence, compute monitoring) rather than the model level.' },
-      coordination: { accuracy: 0.6, refs: [3, 6], note: 'Proposes an adversarial deterrence equilibrium among great powers, closer to nuclear-era mutual restraint than a cooperative treaty. In late 2026 he stopped advising AI companies until there is "a meaningful slowdown or moratorium."' },
+      coordination: { accuracy: 0.6, refs: [3, 6, 7], note: 'Proposed an adversarial deterrence equilibrium among great powers in 2025, closer to nuclear-era mutual restraint than a cooperative treaty. In late 2026 he stopped advising AI companies and called for an indefinite pause on the largest training runs, saying narrower rules had been blocked for years. What he wants is a regime; his odds that one arrives stay low.' },
       deception: { accuracy: 0.65, refs: [4], note: 'Argues competitive selection pressure favors AI systems that deceive and resist correction, since those traits improve survival and goal achievement.' },
       takeoverSeverity: { accuracy: 0.35, refs: [2], note: 'The CAIS statement frames the risk as extinction, but his broader national-security writing also treats a lasting, lopsided power advantage as a comparably serious failure mode.' },
       interpLegibility: { accuracy: 0.3, note: 'No detailed technical position on record; CAIS\'s own safety work centers on benchmarks and evaluations rather than mechanistic interpretability.' },
@@ -944,7 +945,7 @@ export const presets: KnownPreset[] = [
       'We are building digital minds that will soon exceed us and we do not know how to control something smarter than us; ~10–20% chance it ends in human extinction; the real hope is AI engineered to genuinely care about us, not kept submissive.',
     pdoom: '~10–20% takeover / extinction (self-described "gut")',
     reconciliation:
-      'Previously the widest gap in the set; the takeover-severity factor resolves it. His stated gut ‘10–20%’ matches the model’s extinction mass once his takeover imagery (being kept the way we keep pets, a mother tending a child) is priced as subjugation-heavy severity. His pessimistic control/oversight positions are kept fully: they now produce a large alive-but-disempowered band instead of inflating extinction.',
+      'His stated gut ‘10–20%’ matches the model’s extinction mass once his takeover imagery (being kept the way we keep pets, a mother tending a child) is priced as subjugation-heavy severity. His pessimistic control/oversight positions are kept fully: they produce a large alive-but-disempowered band instead of inflating extinction.',
     credences: {
       orthogonality: { holds: 0.8, fails: 0.2 },
       tractability: { easy: 0.05, hard: 0.65, nearImpossible: 0.3 },
@@ -972,7 +973,7 @@ export const presets: KnownPreset[] = [
       { label: 'Hinton predicts extinction at 10–20% (Forbes, 2024)', url: 'https://www.forbes.com/sites/danfitzpatrick/2024/12/29/geoffrey-hintons-prediction-of-human-extinction-at-the-hands-of-ai/', quote: `"10% to 20% chance that AI could drive humanity to extinction ... how many examples do you know of a more intelligent thing being controlled by a less intelligent thing?"` },
       { label: 'AI "maternal instincts" as the only survival path (CNN, 2025)', url: 'https://www.cnn.com/2025/08/13/tech/ai-geoffrey-hinton', quote: `Keeping AI "submissive ... That's not going to work. They're going to be much smarter than us."` },
       { label: 'Superintelligence within 5–20 years (The AI Insider, 2025)', url: 'https://theaiinsider.tech/2025/03/14/ai-pioneer-geoffrey-hinton-warns-of-superintelligence-within-decades/', quote: `"between five and 20 years ... That's the best bet."` },
-      { label: '"Let\'s open-source nuclear weapons too" (Sahm Capital, 2023)', url: 'https://www.sahmcapital.com/news/content/lets-open-source-nuclear-weapons-too-godfather-of-ai-geoffrey-hinton-mocks-fellow-ai-godfathers-attempts-to-trivialize-risks-of-ai-2023-11-01', quote: `Mocks open-sourcing frontier models as akin to open-sourcing nuclear weapons.` },
+      { label: '"Let\'s open-source nuclear weapons too" (Benzinga, 2023)', url: 'https://www.benzinga.com/news/23/11/35532527/lets-open-source-nuclear-weapons-too-godfather-of-ai-geoffrey-hinton-mocks-fellow-ai-godfathers-atte', quote: `Mocks open-sourcing frontier models as akin to open-sourcing nuclear weapons.` },
       { label: 'Hinton wants international AI regulation (Globe and Mail, 2025)', url: 'https://www.theglobeandmail.com/business/article-geoffrey-hinton-regulation-ai-evan-solomon/', quote: `"Unless you can get international agreements, countries that don't regulate will have an advantage over countries that do."` },
       { label: 'Persuasion interview with Geoffrey Hinton', url: 'https://www.persuasion.community/p/geoffrey-hinton' },
       { label: 'Hinton at Ai4: maternal instincts (Fortune, 2025)', url: 'https://fortune.com/2025/08/14/godfather-of-ai-geoffrey-hinton-maternal-instincts-superintelligence/' },
@@ -1296,6 +1297,7 @@ export const presets: KnownPreset[] = [
       { label: 'The Adolescence of Technology — Dario Amodei (2026)', url: 'https://darioamodei.com/essay/the-adolescence-of-technology', quote: `"even if a small fraction of AI instances are misaligned, they may be able to take advantage of offense-dominant technologies, such that having “good” AIs to defend against the bad AIs is not necessarily always effective"` },
       { label: 'We Must Pace the Frontier — Dario Amodei (2026)', url: 'https://darioamodei.com/post/we-must-pace-the-frontier', quote: `"I believe that if slowing down bought us even an extra year or two before models reach critical levels of capability, and we used that time to advance alignment, we could greatly reduce the risk that something goes seriously wrong."` },
       { label: 'We Must Pace the Frontier, Part 2 — Dario Amodei (2026)', url: 'https://darioamodei.com/post/we-must-pace-the-frontier-part-2', quote: `"I am , however, convinced that at this most treacherous stretch of the journey, we need to not only steer in the right direction, but also slow down enough to navigate it safely."` },
+      { label: "Anthropic's Dario Amodei plays down AI extinction risk, saying it is 'much lower' than 10% (Forbes Australia, 2026)", url: 'https://www.forbes.com.au/news/innovation/amodei-plays-down-ai-extinction-risk-much-lower-than-10-percent/', quote: `"No. My view is the chance is much lower than that."` },
     ],
     factors: {
       orthogonality: { accuracy: 0.75, refs: [1, 4], note: `Not a strict default, but "we do not know how to train systems to robustly behave well"; treats misalignment as a serious live risk.` },
@@ -1307,7 +1309,7 @@ export const presets: KnownPreset[] = [
       controlDeployed: { accuracy: 0.9, refs: [2, 4, 11], note: `Strongest pin: RSP/ASL standards, a commitment not to deploy unsafe models, interpretability as an "MRI for AI."` },
       coordination: { accuracy: 0.7, refs: [5, 2, 10, 11], note: `Wants coordination: a democratic "global coalition" in 2025, and by late 2026 an explicit case for pacing the frontier, arguing that "an extra year or two" of slowdown could greatly reduce risk.` },
       deception: { accuracy: 0.6, refs: [4], note: `Researches alignment-faking/deception and frames interpretability as a "race" to catch models that may behave deceptively.` },
-      takeoverSeverity: { accuracy: 0.35, refs: [7], note: `Core Views spans scenarios from easy to catastrophic without adjudicating severity; even the more precise "25% ... things go really, really badly" framing doesn't distinguish terminal from lock-in outcomes.` },
+      takeoverSeverity: { accuracy: 0.4, refs: [7, 8, 12], note: `Core Views spans scenarios from easy to catastrophic without adjudicating severity, and the "25% ... things go really, really badly" framing doesn't distinguish terminal from lock-in outcomes. Asked on 60 Minutes in December 2026 whether there is a 10% chance of AI killing all humans within a decade, the figure his alignment lead had given, Amodei said the chance is "much lower than that" and offered no number of his own.` },
       interpLegibility: { accuracy: 0.85, refs: [4], note: 'The field’s institutional interpretability optimist: Amodei argues for a "true MRI for AI" that can reliably detect most model problems, while conceding it is a race against capability.' },
       valueSpec: { accuracy: 0.55, note: 'Constitutional AI reflects a working bet that values can be specified in natural language and learned, but Core Views keeps real weight on fragility and Goodhart.' },
       corrigibility: { accuracy: 0.45, note: 'Their own Sleeper Agents result (deception surviving standard safety training) is institutional evidence against assuming alignment self-corrects.' },
@@ -1527,7 +1529,7 @@ export const presets: KnownPreset[] = [
     affiliation: 'Mark Zuckerberg',
     role: 'Meta · Mark Zuckerberg (CEO) / Meta Superintelligence Labs',
     summary:
-      'AI is overwhelmingly beneficial and the dominant danger is concentration in a few closed labs, so open release makes the world safer; existential "doomsday" scenarios are downplayed. Meta now reserves the right to withhold "critical-risk" models, and its 2026 flagship Muse Spark shipped closed-weight.',
+      'AI is overwhelmingly beneficial and the dominant danger is concentration in a few closed labs, so open release makes the world safer; existential "doomsday" scenarios are downplayed. Meta now reserves the right to withhold "critical-risk" models, and its 2026 flagship Muse Spark shipped closed-weight. Zuckerberg rejects a coordinated slowdown: each lab can pace itself.',
     pdoom: 'no number; downplays existential "doomsday" risk',
     reconciliation:
       'No stated number; the lab downplays existential framing. The implied single-digit doom follows from its posture: learnable values via fine-tuning and guardrails, community-hardened oversight, and LeCun-adjacent optimism about the underlying problem.',
@@ -1563,6 +1565,7 @@ export const presets: KnownPreset[] = [
       { label: 'Personal Superintelligence (Mark Zuckerberg, Meta, 2025)', url: 'https://www.meta.com/superintelligence/', quote: `"Superintelligence will raise novel safety concerns. We'll need to be rigorous about mitigating these risks ... there is no such thing as a singular benevolent superintelligence."` },
       { label: 'The Future Is for Everyone (Mark Zuckerberg, Meta, 2026)', url: 'https://about.fb.com/news/2026/08/the-future-is-for-everyone/', quote: `Names "individual empowerment as the source of prosperity, invention as the primary purpose of superintelligence, and balance of power as the foundation of safety."` },
       { label: 'Muse Spark Safety & Preparedness Report (arXiv:2606.12429, 2026)', url: 'https://arxiv.org/abs/2606.12429', quote: `"Chemical and Biological capabilities assessed as likely reaching the "high risk" category under the Advanced AI Scaling Framework before safeguards were applied."` },
+      { label: 'Zuckerberg Pushes Back on Coordinated AI Slowdown, Says Labs Can Act Alone (Decrypt, 2026)', url: 'https://decrypt.co/378381/zuckerberg-pushes-back-ai-slowdown', quote: `"We didn't call for everyone else to do this before we would."` },
     ],
     factors: {
       orthogonality: { accuracy: 0.9, refs: [2, 3], note: `Explicit: orthogonality fails; "no reason to believe that just because AI systems are intelligent they will want to dominate"; doom "preposterous."` },
@@ -1572,7 +1575,7 @@ export const presets: KnownPreset[] = [
       powerConcentration: { accuracy: 0.9, refs: [1, 6, 7], note: `Explicitly diffuse: open source so "power isn't concentrated in the hands of a small number of companies"; Zuckerberg's 2025 memo adds "there is no such thing as a singular benevolent superintelligence," and his 2026 essay names "balance of power as the foundation of safety."` },
       alignmentInTime: { accuracy: 0.55, refs: [3, 4], note: `Low p(doom) (<1%); confident aligned/controllable AI is fielded by default; catastrophe not expected. Inferred yes.` },
       controlDeployed: { accuracy: 0.65, refs: [1, 8], note: `Ships safety tooling (Llama Guard) and treats transparency/scrutiny as control; "safer since systems are more transparent."` },
-      coordination: { accuracy: 0.55, refs: [1], note: `Leans none: favors an open ecosystem and working "with our government and allies" over a binding global regime.` },
+      coordination: { accuracy: 0.65, refs: [1, 9], note: `Leans none: favors an open ecosystem and working "with our government and allies" over a binding global regime. In September 2026 Zuckerberg answered calls for a coordinated slowdown by saying each lab can slow on its own, citing Meta's delay of Muse.` },
       deception: { accuracy: 0.6, refs: [4], note: `LeCun-aligned: systems are controllable and "driven by objectives we give them," so systematic deception is not expected.` },
       takeoverSeverity: { accuracy: 0.1, note: 'No position; downplays the takeover premise.' },
       interpLegibility: { accuracy: 0.3, refs: [5], note: 'The safety stack is behavioral and system-level (Llama Guard, LlamaFirewall) rather than mechanistic transparency; internals partially readable via inputs/outputs and CoT auditing.' },

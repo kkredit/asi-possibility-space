@@ -33,11 +33,12 @@ sources) — in [`src/model/factorBackground.ts`](../src/model/factorBackground.
 surfaced via the "learn more" (📖) modal next to each slider. When you add or revise
 a factor, keep its background in sync (the checklist in `AGENTS.md` points at it).
 
-**Kind mix:** 6 objective, 4 influenceable, 0 contingent. (Power concentration moved
-from contingent → influenceable: it's influenceable *in principle* — antitrust,
-open-source policy, compute licensing all push on it — and how much leverage one
-really has is left to the slider and the causal model rather than baked into the taxonomy. The
-`contingent` kind is retained in the model for future use.) Adding deception (#9)
+**Kind mix:** 5 objective, 4 influenceable, 1 contingent. (Power concentration is
+influenceable *in principle*: antitrust, open-source policy and compute licensing all
+push on it, and how much leverage one really has is left to the slider and the causal
+model rather than baked into the taxonomy. Takeoff speed is the contingent one: how
+the technology scales sets part of it, and investment, compute supply and policy set
+the rest.) Adding deception (#9)
 made the control gate honest — it's what lets a control-pessimist's stated p(doom)
 be reproduced by the model (see [`MODEL.md`](MODEL.md) and the preset calibration).
 The three factors setting the logical archetype (1, 6, 7) are well-chosen; deception

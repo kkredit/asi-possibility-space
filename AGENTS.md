@@ -384,11 +384,10 @@ cell was authored vs. fell back. The fitted models train only on reasoned cells.
   records where it started (`startedFrom`). The scrolling preset ticker is
   ambient and never changes the beliefs shown.
 
-- **GitHub Pages auto-deploy is currently paused.** In
-  [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) the `push`
-  trigger is commented out; the workflow only runs on `workflow_dispatch`. It
-  still runs `pnpm test` + `pnpm build` when dispatched. Re-enable by uncommenting
-  the `push:` block (after the repo is public and Pages is enabled).
+- **Every push to `main` deploys.**
+  [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs `pnpm test`
+  and `pnpm build`, then publishes to GitHub Pages; a failing test blocks the
+  deploy. It can also be run by hand (`workflow_dispatch`).
 - **Vite `base: './'` (relative).** The static bundle works under any
   `https://<user>.github.io/<repo>/` path without hard-coding the repo name. Don't
   introduce client-side routing or absolute asset URLs — the app uses tab
