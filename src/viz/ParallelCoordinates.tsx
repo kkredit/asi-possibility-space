@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import type { Factor } from '@model/types';
 import type { EvaluatedScenario } from '@engine/analyze';
@@ -12,6 +12,15 @@ interface Props {
 }
 
 const keyOf = (factorId: string, stateId: string) => `${factorId}:${stateId}`;
+
+const rgbOf = (color: string): [number, number, number] => {
+  if (color.startsWith('#')) {
+    const v = parseInt(color.slice(1), 16);
+    return [v >> 16, (v >> 8) & 255, v & 255];
+  }
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  return [r, g, b];
+};
 
 /**
  * Parallel-coordinates plot of the N-dimensional scenario space. One vertical axis
@@ -90,22 +99,89 @@ export function ParallelCoordinates({ scenarios, factors }: Props) {
   }, [scenarios, factors]);
   const maxStateP = Math.max(0.0001, ...[...stateStats.values()].map((e) => e.p));
 
-  const ordered = [...scenarios].sort((a, b) => a.probability - b.probability);
-  const isActive = (s: EvaluatedScenario) =>
-    constraintEntries.every(([fid, sid]) => s.scenario[fid] === sid);
+  // The polylines are painted on a canvas under the SVG: thousands of SVG nodes cost
+  // far more to update than one bitmap, and they change on every slider step.
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const scale = Math.min(4, 1.5 * (window.devicePixelRatio || 1));
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, width, height);
 
-  const pointsFor = (s: EvaluatedScenario) =>
-    axes
-      .map((axis, i) => {
-        const x = axisX(i);
-        const y = axis.type === 'factor' ? factorY(axis.factor, s.scenario[axis.factor.id]) : valueY(s.scalar);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath();
+      ctx.moveTo(axisX(i), padding.top);
+      ctx.lineTo(axisX(i), padding.top + plotH);
+      ctx.stroke();
+    }
 
-  // Draw dimmed (inactive) lines first, then highlighted ones on top.
-  const dim = active ? ordered.filter((s) => !isActive(s)) : [];
-  const lit = active ? ordered.filter(isActive) : ordered;
+    // Futures overlap heavily: between two factor axes there are at most nine distinct
+    // segments. Each distinct segment is drawn once, with the colour and opacity that
+    // stacking its futures in order would give.
+    type Segment = { x1: number; y1: number; x2: number; y2: number; r: number; g: number; b: number; a: number };
+    const layer = (lineWidth: number, style: (s: EvaluatedScenario) => { color: string; alpha: number } | null) => {
+      const segments = new Map<string, Segment>();
+      const rgb = new Map<string, [number, number, number]>();
+      for (const s of ordered) {
+        const st = style(s);
+        if (!st) continue;
+        let [r, g, b] = rgb.get(st.color) ?? [-1, 0, 0];
+        if (r < 0) {
+          [r, g, b] = rgbOf(st.color);
+          rgb.set(st.color, [r, g, b]);
+        }
+        const alpha = Math.min(1, st.alpha);
+        let prevY = 0;
+        axes.forEach((axis, i) => {
+          const y =
+            axis.type === 'factor'
+              ? factorY(axis.factor, s.scenario[axis.factor.id])
+              : Math.round(valueY(s.scalar) * 2) / 2;
+          if (i > 0) {
+            const key = `${i}|${prevY}|${y}`;
+            let seg = segments.get(key);
+            if (!seg) {
+              seg = { x1: axisX(i - 1), y1: prevY, x2: axisX(i), y2: y, r: 0, g: 0, b: 0, a: 0 };
+              segments.set(key, seg);
+            }
+            seg.r = seg.r * (1 - alpha) + r * alpha;
+            seg.g = seg.g * (1 - alpha) + g * alpha;
+            seg.b = seg.b * (1 - alpha) + b * alpha;
+            seg.a = seg.a * (1 - alpha) + alpha;
+          }
+          prevY = y;
+        });
+      }
+      ctx.lineWidth = lineWidth;
+      for (const seg of segments.values()) {
+        if (seg.a <= 0) continue;
+        ctx.strokeStyle = `rgb(${Math.round(seg.r / seg.a)},${Math.round(seg.g / seg.a)},${Math.round(seg.b / seg.a)})`;
+        ctx.globalAlpha = seg.a;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    };
+    const matches = (s: EvaluatedScenario) => constraintEntries.every(([fid, sid]) => s.scenario[fid] === sid);
+    // Likelier futures are stacked later, so they sit on top.
+    const ordered = [...scenarios].sort((a, b) => a.probability - b.probability);
+
+    // Dimmed futures first, then the lit ones over them.
+    if (active) layer(0.8, (s) => (matches(s) ? null : { color: c.faint, alpha: 0.05 }));
+    layer(active ? 1.5 : 1.2, (s) =>
+      active && !matches(s)
+        ? null
+        : { color: valueColor(s.scalar), alpha: (active ? 0.25 : 0.07) + 0.7 * (s.probability / maxP) },
+    );
+  }, [scenarios, factors, constraints]);
 
   // Readout for the active constraint set: the futures matching ALL of them, the
   // probability mass they carry, and their mean value.
@@ -188,36 +264,16 @@ export function ParallelCoordinates({ scenarios, factors }: Props) {
       </Box>
 
       <Box sx={{ overflowX: 'auto' }}>
+        <Box sx={{ position: 'relative', minWidth: 620 }}>
+        <canvas ref={canvasRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
         <svg
           width="100%"
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label="Parallel coordinates of the scenario space"
-          style={{ minWidth: 620 }}
+          style={{ position: 'relative', display: 'block' }}
           onMouseLeave={() => setHovered(null)}
         >
-          {/* axes */}
-          {axes.map((_, i) => (
-            <line key={i} x1={axisX(i)} x2={axisX(i)} y1={padding.top} y2={padding.top + plotH} stroke={c.line} />
-          ))}
-
-          {/* dimmed lines (when a state is active) */}
-          {dim.map((s, idx) => (
-            <polyline key={`d${idx}`} points={pointsFor(s)} fill="none" stroke={c.faint} strokeWidth={0.8} opacity={0.05} />
-          ))}
-
-          {/* highlighted / all lines */}
-          {lit.map((s, idx) => (
-            <polyline
-              key={`l${idx}`}
-              points={pointsFor(s)}
-              fill="none"
-              stroke={valueColor(s.scalar)}
-              strokeWidth={active ? 1.5 : 1.2}
-              opacity={(active ? 0.25 : 0.07) + 0.7 * (s.probability / maxP)}
-            />
-          ))}
-
           {/* interactive state nodes: colored by conditional mean value, sized by mass */}
           {axes.map((axis, i) =>
             axis.type === 'factor'
@@ -304,7 +360,7 @@ export function ParallelCoordinates({ scenarios, factors }: Props) {
                 textAnchor="middle"
                 pointerEvents="none"
               >
-                {wrapLabel(title, 15, 3, true).map((line, li) => (
+                {wrapLabel(title, 12, 4, true).map((line, li) => (
                   <tspan key={li} x={axisX(i)} dy={li === 0 ? 0 : 10}>
                     {line}
                   </tspan>
@@ -313,6 +369,7 @@ export function ParallelCoordinates({ scenarios, factors }: Props) {
             );
           })}
         </svg>
+        </Box>
       </Box>
     </Box>
   );

@@ -1,38 +1,20 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, FormControl, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { dataset } from '@model/dataset';
-import type { Credences, Evaluator, FactorId, StateId, SubCredences, ValueVector } from '@model/types';
-import {
-  actionBeliefThreshold,
-  actionConditions,
-  actionContrastGrid,
-  type ActionMetric,
-  type MakeJoint,
-  type RankedAction,
-} from '@engine/index';
-import type { Pins } from '@engine/scenarios';
-import { Panel } from '@shell/Panel';
+import type { FactorId, StateId } from '@model/types';
+import type { ActionMetric } from '@engine/index';
+import type { Beliefs } from '@shell/compute/jobs';
+import { useJob } from '@shell/compute/useJob';
+import { Calculating, Panel } from '@shell/Panel';
 import { c, fonts, valueColor } from '@shell/theme';
 import { ActionRanking } from '@viz/ActionRanking';
 import { ConditionTornado } from '@viz/ConditionTornado';
 import { ConditionHeatmap } from '@viz/ConditionHeatmap';
-import { BeliefThreshold } from '@viz/BeliefThreshold';
+import { SweepPanel } from '@shell/tabs/SweepPanel';
 import { ConditionList } from '@shell/tabs/ConditionList';
 import { InfoTip } from '@viz/InfoTip';
-import { VizHeading } from '@viz/VizHeading';
 
-interface Props {
-  credences: Credences;
-  /** Sub-layer beliefs (present while the alignment deep-dive is deriving). */
-  subCredences?: SubCredences;
-  weights: ValueVector;
-  evaluator: Evaluator;
-  pins: Pins;
-  /** Pre-computed action ranking from App (belief-model aware). */
-  ranking: { baselineEv: number; ranked: RankedAction[] };
-  /** Joint factory: the baseline joint the conditions tools intervene on, rebuilt per swept belief. */
-  makeJoint?: MakeJoint;
-}
+const stateSelectSx = { fontFamily: fonts.display, fontSize: '0.84rem' };
 
 /**
  * Everything about ACTIONS: which lever is best at your current beliefs (the ranking),
@@ -40,56 +22,38 @@ interface Props {
  * helps on its own. Conditions are the objective factors (the exogenous facts no action
  * moves); each action is scored as an intervention on the active joint.
  */
-export function ActionsTab({ credences, subCredences, weights, evaluator, pins, ranking, makeJoint }: Props) {
+export function ActionsTab({ beliefs }: { beliefs: Beliefs }) {
   // Follows the top-ranked action until the user picks one.
   const [pickedAction, setActionId] = useState<string | null>(null);
-  const actionId = pickedAction ?? ranking.ranked[0]?.action.id ?? dataset.actions[0].id;
-  const action = dataset.actions.find((a) => a.id === actionId)!;
   // 'gain' = absolute effect vs. doing nothing; 'margin' = vs. the best alternative.
   const [metric, setMetric] = useState<ActionMetric>('gain');
-
-  const ac = useMemo(
-    () => actionConditions(dataset, credences, weights, evaluator, action, pins, metric, subCredences, makeJoint),
-    [credences, weights, evaluator, action, pins, metric, subCredences, makeJoint],
-  );
-
-  const [hmF1, hmF2] = useMemo(() => {
-    const ids = ac.cruxes.map((x) => x.factorId);
-    return [ids[0], ids[1]] as [string | undefined, string | undefined];
-  }, [ac]);
-  const grid = useMemo(
-    () => (hmF1 && hmF2 ? actionContrastGrid(dataset, credences, weights, evaluator, action, hmF1, hmF2, pins, metric, subCredences, makeJoint) : null),
-    [credences, weights, evaluator, action, pins, hmF1, hmF2, metric, subCredences, makeJoint],
-  );
-  const labelOf = (fid: string) => dataset.factors.find((f) => f.id === fid)?.label ?? fid;
+  const { data } = useJob('actionsTab', [beliefs, pickedAction, metric]);
 
   const sweepable = useMemo(() => dataset.factors.filter((f) => f.kind === 'objective'), []);
   const [sweep, setSweep] = useState<{ factor: FactorId; state: StateId } | null>(null);
   const sweepFactorId =
     sweep && sweepable.some((f) => f.id === sweep.factor)
       ? sweep.factor
-      : ac.cruxes.find((x) => sweepable.some((f) => f.id === x.factorId))?.factorId ?? sweepable[0].id;
+      : data?.conditions.cruxes.find((x) => sweepable.some((f) => f.id === x.factorId))?.factorId ?? sweepable[0].id;
   const sweepFactor = dataset.factors.find((f) => f.id === sweepFactorId)!;
   const sweepStateId =
     sweep && sweep.factor === sweepFactorId && sweepFactor.states.some((s) => s.id === sweep.state)
       ? sweep.state
       : sweepFactor.states[0].id;
-  const sweepStateLabel = sweepFactor.states.find((s) => s.id === sweepStateId)?.label ?? sweepStateId;
-  // The 21-point sweep re-derives the objective-world grid per point — by far the
-  // tab's most expensive block. Compute it after first paint and at deferred
-  // priority so switching to this tab and dragging sliders stay responsive.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const deferredCredences = useDeferredValue(credences);
-  const threshold = useMemo(
-    () =>
-      mounted
-        ? actionBeliefThreshold(dataset, deferredCredences, weights, evaluator, action, sweepFactorId, sweepStateId, pins, metric, subCredences, makeJoint)
-        : null,
-    [mounted, deferredCredences, weights, evaluator, action, sweepFactorId, sweepStateId, pins, metric, subCredences, makeJoint],
+  // The sweep is the costliest block, so it waits for the sliders to come to rest.
+  const threshold = useJob(
+    'actionSweep',
+    data ? [beliefs, data.actionId, sweepFactorId, sweepStateId, metric] : null,
+    { settleMs: 200, priority: 1 },
   );
 
-  const stateSelectSx = { fontFamily: fonts.display, fontSize: '0.84rem' };
+  if (!data) return <Panel><Calculating /></Panel>;
+  const { ranking, conditions: ac, grid } = data;
+  const action = dataset.actions.find((a) => a.id === data.actionId)!;
+  const actionId = pickedAction ?? data.actionId;
+  const pins = beliefs.pins;
+  const labelOf = (fid: string) => dataset.factors.find((f) => f.id === fid)?.label ?? fid;
+
 
   return (
     <>
@@ -197,53 +161,20 @@ export function ActionsTab({ credences, subCredences, weights, evaluator, pins, 
         </Panel>
       ) : null}
 
-      <Panel>
-        <VizHeading
-          title="How sure would you need to be?"
-          info={
+      <SweepPanel
+        info={
             <>
               Sweeps your credence in one objective factor-state from 0 to 100% and traces the{' '}
               {metric === 'gain' ? "action's absolute EV gain vs. doing nothing" : "action's mean margin over the next-best alternative"},
               marking the break-even credence where the verdict flips.
             </>
-          }
-        />
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{
-            alignItems: "center",
-            flexWrap: "wrap",
-            mt: 0.5,
-            mb: 1.5
-          }}>
-          <Typography variant="caption" sx={{ color: c.mute }}>credence in</Typography>
-          <FormControl size="small" sx={{ minWidth: 190 }}>
-            <Select
-              value={sweepFactorId}
-              onChange={(e) => {
-                const f = dataset.factors.find((x) => x.id === e.target.value)!;
-                setSweep({ factor: f.id, state: f.states[0].id });
-              }}
-              sx={stateSelectSx}
-            >
-              {sweepable.map((f) => (
-                <MenuItem key={f.id} value={f.id} sx={stateSelectSx}>{f.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Typography sx={{ color: c.faint, fontFamily: fonts.body }}>=</Typography>
-          <FormControl size="small" sx={{ minWidth: 130 }}>
-            <Select value={sweepStateId} onChange={(e) => setSweep({ factor: sweepFactorId, state: e.target.value })} sx={stateSelectSx}>
-              {sweepFactor.states.map((s) => (
-                <MenuItem key={s.id} value={s.id} sx={stateSelectSx}>{s.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Stack>
-        <BeliefThreshold data={threshold} factorLabel={sweepFactor.label} stateLabel={sweepStateLabel} />
-      </Panel>
+        }
+        factors={sweepable}
+        factorId={sweepFactorId}
+        stateId={sweepStateId}
+        onPick={setSweep}
+        sweep={threshold}
+      />
     </>
   );
 }

@@ -1,5 +1,5 @@
-import type { Credences, Dataset, FactorId, Scenario, StateId } from '@model/types';
-import { enumerateScenarios, scenarioKey } from '@engine/scenarios';
+import type { Credences, Dataset, FactorId, StateId } from '@model/types';
+import { scenarioIndex, scenarioLayout } from '@engine/layout';
 import { causalParents, type Joint } from '@engine/causal';
 
 /**
@@ -22,42 +22,15 @@ import { causalParents, type Joint } from '@engine/causal';
 /** A joint as a dense array aligned with `enumerateScenarios(dataset.factors)`. */
 type Dense = Float64Array;
 
-interface Layout {
-  scenarios: Scenario[];
-  /** Per factor: index distance between scenarios differing by one state of it. */
-  stride: Record<FactorId, number>;
-  /** Per factor: each scenario's state index. */
-  stateIdx: Record<FactorId, Uint8Array>;
-  stateIds: Record<FactorId, StateId[]>;
-  descendants: Record<FactorId, Set<FactorId>>;
-}
+const descendantCache = new WeakMap<Dataset, Record<FactorId, Set<FactorId>>>();
 
-const layoutCache = new WeakMap<Dataset, Layout>();
-
-function layoutFor(dataset: Dataset): Layout {
-  const hit = layoutCache.get(dataset);
+function descendantSets(dataset: Dataset): Record<FactorId, Set<FactorId>> {
+  const hit = descendantCache.get(dataset);
   if (hit) return hit;
-  const scenarios = enumerateScenarios(dataset.factors);
-  const n = scenarios.length;
-  const stride: Layout['stride'] = {};
-  const stateIdx: Layout['stateIdx'] = {};
-  const stateIds: Layout['stateIds'] = {};
-  // enumerateScenarios varies the LAST factor fastest.
-  let s = n;
-  for (const f of dataset.factors) {
-    s /= f.states.length;
-    stride[f.id] = s;
-    stateIds[f.id] = f.states.map((st) => st.id);
-    const pos = new Map(stateIds[f.id].map((sid, i) => [sid, i]));
-    const idx = new Uint8Array(n);
-    for (let i = 0; i < n; i++) idx[i] = pos.get(scenarios[i][f.id]) ?? 0;
-    stateIdx[f.id] = idx;
-  }
-
   const children: Record<FactorId, FactorId[]> = {};
   const parents = causalParents(dataset);
   for (const child of Object.keys(parents)) for (const p of parents[child]) (children[p] ??= []).push(child);
-  const descendants: Layout['descendants'] = {};
+  const descendants: Record<FactorId, Set<FactorId>> = {};
   for (const f of dataset.factors) {
     const seen = new Set<FactorId>();
     const stack = [...(children[f.id] ?? [])];
@@ -69,10 +42,12 @@ function layoutFor(dataset: Dataset): Layout {
     }
     descendants[f.id] = seen;
   }
+  descendantCache.set(dataset, descendants);
+  return descendants;
+}
 
-  const layout = { scenarios, stride, stateIdx, stateIds, descendants };
-  layoutCache.set(dataset, layout);
-  return layout;
+function layoutFor(dataset: Dataset) {
+  return { ...scenarioLayout(dataset), descendants: descendantSets(dataset) };
 }
 
 /** The factors a change to `factorId` propagates to (its DAG descendants). */
@@ -81,19 +56,21 @@ export function descendantsOf(dataset: Dataset, factorId: FactorId): Set<FactorI
 }
 
 function toDense(dataset: Dataset, joint: Joint): Dense {
-  const { scenarios } = layoutFor(dataset);
-  const p = new Float64Array(scenarios.length);
+  const { scenarios } = scenarioLayout(dataset);
+  const given = joint.dense?.();
+  const p = given ? Float64Array.from(given) : new Float64Array(scenarios.length);
+  if (!given) for (let i = 0; i < p.length; i++) p[i] = joint(scenarios[i]);
   let total = 0;
-  for (let i = 0; i < p.length; i++) total += p[i] = joint(scenarios[i]);
+  for (let i = 0; i < p.length; i++) total += p[i];
   if (total > 0) for (let i = 0; i < p.length; i++) p[i] /= total;
   return p;
 }
 
 function fromDense(dataset: Dataset, p: Dense): Joint {
-  const { scenarios } = layoutFor(dataset);
-  const byKey = new Map<string, number>();
-  for (let i = 0; i < p.length; i++) byKey.set(scenarioKey(scenarios[i]), p[i]);
-  return (s) => byKey.get(scenarioKey(s)) ?? 0;
+  const L = scenarioLayout(dataset);
+  const joint: Joint = (s) => p[scenarioIndex(L, s)];
+  joint.dense = () => p;
+  return joint;
 }
 
 function doDense(dataset: Dataset, p: Dense, factorId: FactorId, stateId: StateId): Dense {

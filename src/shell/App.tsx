@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Box, Container, Paper, Tab, Tabs, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { dataset } from '@model/dataset';
 import {
@@ -12,9 +12,6 @@ import {
   evaluators,
   fittedLinearEvaluator,
   getEvaluator,
-  rankActions,
-  reviseJoint,
-  type MakeJoint,
   scalarize,
   scenarioKey,
   zeroVector,
@@ -25,6 +22,7 @@ import { BeliefsSheet } from '@shell/BeliefsSheet';
 import { EvHeadline } from '@shell/EvHeadline';
 import { Logo } from '@shell/Logo';
 import { setHashParam, useBeliefs } from '@shell/store';
+import type { Beliefs } from '@shell/compute/jobs';
 import { c, fonts } from '@shell/theme';
 import { EVDistribution } from '@viz/EVDistribution';
 import { ScenarioTable } from '@viz/ScenarioTable';
@@ -34,12 +32,14 @@ import { EvaluatorDiff, type DiffPoint } from '@viz/EvaluatorDiff';
 import { ModelLadder, type LadderRow } from '@viz/ModelLadder';
 import { Panel } from '@shell/Panel';
 import { ActionsTab } from '@shell/tabs/ActionsTab';
-import { AboutPage } from '@shell/pages/AboutPage';
-import { ResourcesPage } from '@shell/pages/ResourcesPage';
-import { DisclaimersPage } from '@shell/pages/DisclaimersPage';
-import { OgPreviewPage } from '@shell/pages/OgPreviewPage'; // TEMP: banner preview gallery
 import { FactorsTab } from '@shell/tabs/FactorsTab';
 import { DEV_TOOLS } from '@shell/devTools';
+
+// The pages outside the explorer load on first visit.
+const AboutPage = lazy(() => import('@shell/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
+const ResourcesPage = lazy(() => import('@shell/pages/ResourcesPage').then((m) => ({ default: m.ResourcesPage })));
+const DisclaimersPage = lazy(() => import('@shell/pages/DisclaimersPage').then((m) => ({ default: m.DisclaimersPage })));
+const OgPreviewPage = lazy(() => import('@shell/pages/OgPreviewPage').then((m) => ({ default: m.OgPreviewPage })));
 
 // The full scenario-space size, derived so it never goes stale as factors change.
 const SCENARIO_COUNT = dataset.factors.reduce((n, f) => n * f.states.length, 1);
@@ -169,11 +169,13 @@ export function App() {
   const isMobile = useMediaQuery(useTheme().breakpoints.down('md'));
 
   const evaluator = getEvaluator(evaluatorId);
-  // The causal-model joint drives every analysis. The conditions and threshold
-  // tools sweep a belief, so they get a factory that revises this world instead:
-  // changed roots flow through the rules, base-rate overrides held fixed.
+  // The causal-model joint drives every analysis. The slower tab calculations run
+  // from the same beliefs as plain data (see @shell/compute).
   const jointProbability = world.joint;
-  const makeJoint = useMemo<MakeJoint>(() => (c, subs) => reviseJoint(dataset, world, c, subs), [world]);
+  const beliefs = useMemo<Beliefs>(
+    () => ({ credences, subCredences, tilts: world.tilts, weights, evaluatorId, pins }),
+    [credences, subCredences, world, weights, evaluatorId, pins],
+  );
 
   const analysis = useMemo(
     () => analyze(dataset, credences, weights, evaluator, pins, jointProbability),
@@ -216,10 +218,6 @@ export function App() {
     }
     return m;
   }, [weights, tab]);
-  const actions = useMemo(() => {
-    if (tab !== 1) return null;
-    return rankActions(dataset, credences, weights, evaluator, pins, subCredences, jointProbability, makeJoint);
-  }, [tab, credences, weights, evaluator, pins, subCredences, jointProbability, makeJoint]);
   // The scatter plots a comparison model (x) against the hand-reasoned surface (y).
   // Comparing cached-vs-cached is a useless diagonal, so when cached is selected we
   // fall back to the fitted additive model — the honest null model.
@@ -267,7 +265,9 @@ export function App() {
       <Box sx={{ minHeight: '100vh' }}>
         <Masthead page={page} onNavigate={selectPage} />
         <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 3 } }}>
-          {page === 'about' ? <AboutPage /> : page === 'resources' ? <ResourcesPage /> : DEV_TOOLS && page === 'preview' ? <OgPreviewPage /> : <DisclaimersPage />}
+          <Suspense fallback={null}>
+            {page === 'about' ? <AboutPage /> : page === 'resources' ? <ResourcesPage /> : DEV_TOOLS && page === 'preview' ? <OgPreviewPage /> : <DisclaimersPage />}
+          </Suspense>
         </Container>
       </Box>
     );
@@ -323,29 +323,9 @@ export function App() {
               </>
             )}
 
-            {tab === 1 && (
-              <ActionsTab
-                subCredences={subCredences}
-                credences={credences}
-                weights={weights}
-                evaluator={evaluator}
-                pins={pins}
-                ranking={actions!}
-                makeJoint={makeJoint}
-              />
-            )}
+            {tab === 1 && <ActionsTab beliefs={beliefs} />}
 
-            {tab === 2 && (
-              <FactorsTab
-                subCredences={subCredences}
-                credences={credences}
-                weights={weights}
-                evaluator={evaluator}
-                pins={pins}
-                jointProbability={jointProbability}
-                makeJoint={makeJoint}
-              />
-            )}
+            {tab === 2 && <FactorsTab beliefs={beliefs} jointProbability={jointProbability} />}
 
             {tab === 3 && (
               <>

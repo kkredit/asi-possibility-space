@@ -30,11 +30,6 @@ export type StateOf<F extends KnownFactorId> = (typeof FACTOR_STATES)[F][number]
 /** All known factor ids, in canonical (display) order. */
 export const FACTOR_IDS = Object.keys(FACTOR_STATES) as KnownFactorId[];
 
-/** A (factor, state) pair where the state provably belongs to the factor. */
-export type KnownFactorState = {
-  [F in KnownFactorId]: { factor: F; state: StateOf<F> };
-}[KnownFactorId];
-
 /** A fully-specified scenario: every factor set to one of its own states. Typos or
  *  missing factors are compile errors — used for authored scenario-thread mappings. */
 export type KnownScenario = { [F in KnownFactorId]: StateOf<F> };

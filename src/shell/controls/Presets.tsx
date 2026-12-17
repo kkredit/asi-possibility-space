@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Dialog,
@@ -18,23 +18,20 @@ import {
   keyframes,
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import type { Evaluator, Preset } from '@model/types';
+import type { Preset } from '@model/types';
 import { presets } from '@model/presets';
 import { dataset } from '@model/dataset';
 import type { KnownFactorId } from '@model/ids';
-import { analyze, cachedEvaluator, doomMass, getEvaluator, statedWorld } from '@engine/index';
 import { beliefMode, useBeliefs } from '@shell/store';
+import { runJob } from '@shell/compute/useJob';
 import { InfoTip } from '@viz/InfoTip';
 import { fmtSigned } from '@viz/text';
 import { c, fonts, valueColor } from '@shell/theme';
 import { Panel } from '@shell/Panel';
 
-/** Analyze a preset under the active evaluator, exactly as the store loads it, so
- *  the menu's EV and implied p(doom) match the headline once that preset is applied. */
-function analyzePreset(p: Preset, evaluator: Evaluator) {
-  const world = statedWorld(dataset, p.credences, p.subCredences);
-  return analyze(dataset, world.credences, p.weights ?? dataset.defaultWeights, evaluator, {}, world.joint);
-}
+type PresetStat = { ev: number; doom: number };
+// Kept across mounts, keyed by evaluator then preset.
+const presetStats = new Map<string, Record<string, PresetStat>>();
 
 const sectionLabel = {
   fontFamily: fonts.display,
@@ -220,34 +217,28 @@ export function Presets() {
 
   const active = presets.find((p) => p.id === activePresetId);
 
-  // EV + implied p(doom) per preset under the active evaluator. Resolving a preset
-  // against the causal model takes a moment, so the table fills in one preset per
-  // tick after first paint instead of blocking it.
-  const [{ presetEv, presetDoom }, setPresetStats] = useState<{
-    presetEv: Record<string, number>;
-    presetDoom: Record<string, number>;
-  }>({ presetEv: {}, presetDoom: {} });
+  // EV and implied p(doom) per preset under the active evaluator. Resolving a preset
+  // against the causal model takes a moment, so they are worked out in the
+  // background, behind anything the open tab is waiting for, and fill in as they land.
+  const [stats, setStats] = useState<Record<string, PresetStat>>(() => presetStats.get(evaluatorId) ?? {});
   useEffect(() => {
-    let cancelled = false;
-    const evaluator = getEvaluator(evaluatorId);
-    const ev: Record<string, number> = {};
-    const doom: Record<string, number> = {};
-    let i = 0;
-    const step = () => {
-      if (cancelled) return;
-      const p = presets[i++];
-      const a = analyzePreset(p, evaluator);
-      ev[p.id] = a.ev;
-      doom[p.id] = doomMass((evaluator.id === cachedEvaluator.id ? a : analyzePreset(p, cachedEvaluator)).scenarios);
-      setPresetStats({ presetEv: { ...ev }, presetDoom: { ...doom } });
-      if (i < presets.length) setTimeout(step, 0);
-    };
-    setPresetStats({ presetEv: {}, presetDoom: {} });
-    setTimeout(step, 0);
+    let live = true;
+    const known = presetStats.get(evaluatorId) ?? {};
+    presetStats.set(evaluatorId, known);
+    setStats({ ...known });
+    for (const p of presets) {
+      if (known[p.id]) continue;
+      void runJob('presetStat', [p.id, evaluatorId], `preset:${p.id}`, 5).then((stat) => {
+        known[p.id] = stat;
+        if (live) setStats({ ...known });
+      });
+    }
     return () => {
-      cancelled = true;
+      live = false;
     };
   }, [evaluatorId]);
+  const presetEv = useMemo(() => Object.fromEntries(Object.entries(stats).map(([id, st]) => [id, st.ev])), [stats]);
+  const presetDoom = useMemo(() => Object.fromEntries(Object.entries(stats).map(([id, st]) => [id, st.doom])), [stats]);
 
   const copyLink = async () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;

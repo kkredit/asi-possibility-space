@@ -12,6 +12,13 @@ export default defineConfig({
   // .env.local or the shell) is exposed as import.meta.env.ASI_DEV.
   envPrefix: ['VITE_', 'ASI_'],
   plugins: [react()],
+  // Libraries in their own chunk: they change far less often than the app, so
+  // returning visitors keep them cached across releases.
+  build: {
+    rollupOptions: {
+      output: { manualChunks: (id) => (id.includes('node_modules') ? 'vendor' : undefined) },
+    },
+  },
   resolve: {
     alias: {
       '@model': fileURLToPath(new URL('./src/model', import.meta.url)),

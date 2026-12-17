@@ -1,8 +1,12 @@
 import type { CausalRule, Credences, Dataset, FactorId, Scenario, StateId, SubCredences } from '@model/types';
-import { enumerateScenarios } from '@engine/scenarios';
+import { scenarioIndex, scenarioLayout } from '@engine/layout';
 
-/** A joint distribution over the scenario space: P(scenario), summing to 1. */
-export type Joint = (s: Scenario) => number;
+/**
+ * A joint distribution over the scenario space: P(scenario), summing to 1. A joint
+ * that can also give itself as a flat array (aligned with the scenario layout)
+ * carries `dense`; callers must not write to the array it returns.
+ */
+export type Joint = ((s: Scenario) => number) & { dense?: () => Float64Array };
 
 /**
  * Overrides of a child's level, as per-state weights on its rule.
@@ -281,62 +285,130 @@ export function causalJoint(dataset: Dataset, credences: Credences, subCredences
     norm = total > 0 ? inputCombos / total : 1;
   }
   const table = new Float64Array(block.keyCount * outcomes);
-  for (let leaf = 0; leaf < block.leafKey.length; leaf++) {
-    const w = leafWeight(leaf) * norm;
-    if (w === 0) continue;
-    for (let c = 0; c < block.modCount; c++) {
-      const at = (block.leafKey[leaf] + c * block.modStride) * outcomes;
-      for (let mask = 0; mask < outcomes; mask++) {
-        let p = w;
-        for (let r = 0; r < nOdds; r++) {
-          const o = oddsScale[r] * block.modMult[r][c] * block.leafOdds[r][leaf];
-          const yes = Number.isFinite(o) ? o / (1 + o) : 1;
-          p *= mask & (1 << r) ? 1 - yes : yes;
+  const { leafKey, modCount, modStride } = block;
+  if (nOdds === 1) {
+    // The common shape, kept tight: this loop is the model's hot path.
+    const mult = block.modMult[0];
+    const leafOdds = block.leafOdds[0];
+    const scale = oddsScale[0];
+    for (let leaf = 0; leaf < leafKey.length; leaf++) {
+      const w = leafWeight(leaf) * norm;
+      if (w === 0) continue;
+      const o = scale * leafOdds[leaf];
+      const key = leafKey[leaf];
+      for (let c = 0; c < modCount; c++) {
+        const x = o * mult[c];
+        const yes = Number.isFinite(x) ? (w * x) / (1 + x) : w;
+        const at = (key + c * modStride) * 2;
+        table[at] += yes;
+        table[at + 1] += w - yes;
+      }
+    }
+  } else {
+    for (let leaf = 0; leaf < leafKey.length; leaf++) {
+      const w = leafWeight(leaf) * norm;
+      if (w === 0) continue;
+      for (let c = 0; c < modCount; c++) {
+        const at = (leafKey[leaf] + c * modStride) * outcomes;
+        for (let mask = 0; mask < outcomes; mask++) {
+          let p = w;
+          for (let r = 0; r < nOdds; r++) {
+            const o = oddsScale[r] * block.modMult[r][c] * block.leafOdds[r][leaf];
+            const yes = Number.isFinite(o) ? o / (1 + o) : 1;
+            p *= mask & (1 << r) ? 1 - yes : yes;
+          }
+          table[at + mask] += p;
         }
-        table[at + mask] += p;
       }
     }
   }
-  const stateIndex = block.keyStates.map((states) => new Map(states.map((st, i) => [st, i])));
-  // Rules that read only factors: one tilted distribution per parent combination.
-  const plain = plainRules.map((rule) => ({ rule, parents: factorParents(rule), rows: new Map<string, Record<StateId, number>>() }));
-
-  return (s: Scenario) => {
-    let p = 1;
-    for (const f of roots) p *= credences[f.id][s[f.id]] ?? 0;
-    for (const { rule, parents, rows } of plain) {
-      let key = '';
-      for (const parent of parents) key += s[parent] + '|';
-      let row = rows.get(key);
-      if (!row) rows.set(key, (row = applyTilt(untilted(rule, s), tilts[rule.factor])));
-      p *= row[s[rule.factor]];
+  const L = scenarioLayout(dataset);
+  const n = L.scenarios.length;
+  let filled: Float64Array | undefined;
+  const dense = () => {
+    if (filled) return filled;
+    const p = new Float64Array(n).fill(1);
+    for (const f of roots) {
+      const idx = L.stateIdx[f.id];
+      const probs = L.stateIds[f.id].map((st) => credences[f.id][st] ?? 0);
+      for (let i = 0; i < n; i++) p[i] *= probs[idx[i]];
+    }
+    // Rules that read only factors: one tilted distribution per parent combination.
+    for (const rule of plainRules) {
+      const parents = factorParents(rule);
+      const states = L.stateIds[rule.factor];
+      const sizes = parents.map((f) => L.stateIds[f].length);
+      const combos = sizes.reduce((a, b) => a * b, 1);
+      const rows = new Float64Array(combos * states.length);
+      const asg: Assignment = {};
+      for (let c = 0; c < combos; c++) {
+        let rest = c;
+        parents.forEach((f, k) => {
+          asg[f] = L.stateIds[f][rest % sizes[k]];
+          rest = Math.floor(rest / sizes[k]);
+        });
+        const row = applyTilt(untilted(rule, asg), tilts[rule.factor]);
+        states.forEach((st, k) => (rows[c * states.length + k] = row[st] ?? 0));
+      }
+      const own = L.stateIdx[rule.factor];
+      const code = new Int32Array(n);
+      let scale = 1;
+      parents.forEach((f, k) => {
+        const idx = L.stateIdx[f];
+        for (let i = 0; i < n; i++) code[i] += idx[i] * scale;
+        scale *= sizes[k];
+      });
+      for (let i = 0; i < n; i++) p[i] *= rows[code[i] * states.length + own[i]];
     }
     if (block.leafKey.length > 0) {
-      let key = 0;
-      for (let i = 0; i < block.keyFactors.length; i++) key += stateIndex[i].get(s[block.keyFactors[i]])! * block.strides[i];
-      let mask = 0;
-      for (let i = 0; i < nOdds; i++) if (s[block.oddsRules[i].factor] !== block.oddsRules[i].yesState) mask |= 1 << i;
-      p *= table[key * outcomes + mask];
+      const at = blockIndex(dataset, block, outcomes);
+      for (let i = 0; i < n; i++) p[i] *= table[at[i]];
     }
-    return p;
+    return (filled = p);
   };
+  const joint: Joint = (s) => dense()[scenarioIndex(L, s)];
+  joint.dense = dense;
+  return joint;
 }
 
-const scenarioLists = new WeakMap<Dataset, Scenario[]>();
-function allScenarios(dataset: Dataset): Scenario[] {
-  let list = scenarioLists.get(dataset);
-  if (!list) scenarioLists.set(dataset, (list = enumerateScenarios(dataset.factors)));
-  return list;
+const blockIndexes = new WeakMap<Dataset, Int32Array>();
+
+/** Each scenario's position in the block's table. The key factors and odds rules
+ *  are fixed by the dataset's rules, so one index serves every block. */
+function blockIndex(dataset: Dataset, block: Block, outcomes: number): Int32Array {
+  let at = blockIndexes.get(dataset);
+  if (at) return at;
+  const L = scenarioLayout(dataset);
+  const n = L.scenarios.length;
+  at = new Int32Array(n);
+  block.keyFactors.forEach((f, k) => {
+    const idx = L.stateIdx[f];
+    for (let i = 0; i < n; i++) at![i] += idx[i] * block.strides[k] * outcomes;
+  });
+  block.oddsRules.forEach((r, k) => {
+    const idx = L.stateIdx[r.factor];
+    const yes = L.stateIds[r.factor].indexOf(r.yesState);
+    for (let i = 0; i < n; i++) if (idx[i] !== yes) at![i] += 1 << k;
+  });
+  blockIndexes.set(dataset, at);
+  return at;
 }
 
 /** Marginal credences implied by a joint. */
 export function jointMarginals(dataset: Dataset, joint: Joint): Credences {
+  const L = scenarioLayout(dataset);
+  const n = L.scenarios.length;
+  let p = joint.dense?.();
+  if (!p) {
+    p = new Float64Array(n);
+    for (let i = 0; i < n; i++) p[i] = joint(L.scenarios[i]);
+  }
   const out: Credences = {};
-  for (const f of dataset.factors) out[f.id] = Object.fromEntries(f.states.map((s) => [s.id, 0]));
-  for (const s of allScenarios(dataset)) {
-    const p = joint(s);
-    if (p === 0) continue;
-    for (const f of dataset.factors) out[f.id][s[f.id]] += p;
+  for (const f of dataset.factors) {
+    const idx = L.stateIdx[f.id];
+    const sums = new Float64Array(f.states.length);
+    for (let i = 0; i < n; i++) sums[idx[i]] += p[i];
+    out[f.id] = Object.fromEntries(f.states.map((st, k) => [st.id, sums[k]]));
   }
   return out;
 }

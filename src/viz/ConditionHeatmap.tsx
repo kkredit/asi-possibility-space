@@ -28,7 +28,7 @@ function deltaColor(delta: number, maxAbs: number): string {
  */
 export function ConditionHeatmap({ data }: Props) {
   const { rows, cols, cells, maxAbs } = data;
-  const cellW = 96;
+  const cellW = 128;
   const cellH = 46;
   const labelL = 120;
   const labelT = 26;
@@ -48,7 +48,7 @@ export function ConditionHeatmap({ data }: Props) {
           {/* column headers */}
           {cols.map((col, j) => (
             <text key={col.stateId} x={labelL + j * cellW + cellW / 2} y={labelT - 9} fill={c.mute} fontSize={12.5} fontFamily={fonts.display} textAnchor="middle">
-              {col.label.length > 13 ? col.label.slice(0, 12) + '…' : col.label}
+              {col.label.length > 17 ? col.label.slice(0, 16) + '…' : col.label}
             </text>
           ))}
           {rows.map((row, i) => (

@@ -61,6 +61,23 @@ Path aliases (defined in both [`vite.config.ts`](vite.config.ts) and
 [`src/engine/index.ts`](src/engine/index.ts), so consumers import from
 `@engine/index`.
 
+### Slow calculations run in a worker
+
+The Actions and Factors tabs and the preset list need calculations that take tens
+to hundreds of milliseconds. They are defined as **jobs** in
+[`src/shell/compute/jobs.ts`](src/shell/compute/jobs.ts): plain data in, plain data
+out. [`useJob`](src/shell/compute/useJob.ts) runs a job in a web worker
+([`worker.ts`](src/shell/compute/worker.ts)) and returns the last result with a
+`pending` flag; a newer request for the same hook replaces a queued one, and the
+break-even sweeps wait until the sliders have been still for a moment. Where there
+is no worker (tests, server render, a worker that fails to load) the same jobs run
+inline. The headline analysis stays on the main thread, so it follows a slider
+frame by frame.
+
+To add a slow calculation, add a job and call it with `useJob`. Its arguments and
+result must survive `structuredClone`, so pass ids and belief data, never functions
+or a `World`. `jobs.test.ts` checks this for every job.
+
 ## "I want to change the content" → edit `src/model/dataset.ts` ONLY
 
 This is the most important rule. **All** AI-safety content lives in
@@ -201,10 +218,17 @@ joint): `baselineWorld` for the defaults, `statedWorld` for a preset or shared l
 `revisable` give the joint for hypothetical beliefs, which the threshold sweeps and
 the research actions use.
 
+A joint is a function of a scenario, and the ones the engine builds also carry
+`dense()`: the same probabilities as a flat array in the order of
+[`scenarioLayout`](src/engine/layout.ts). Marginals, interventions and the sweeps
+read the array, which is what keeps them fast. A hand-written joint without `dense`
+still works everywhere.
+
 A **tilt** is an override on a child: when the user drags a computed factor's slider,
 `solveTilt` reweights its rule so the marginal lands there. For an odds child it is a
 base-rate shift and the factor still responds to its causes; for a table child
-(tractability) it is evidence, so the sub-beliefs that explain the level shift with it. Presets and `#beliefs=` links load their stated
+(tractability) it is evidence, so the sub-beliefs that explain the level shift with it. `impliedSubCredences` returns those shifted sub-beliefs, and the deep dive shows
+them beside the stated ones. Presets and `#beliefs=` links load their stated
 computed factors as tilts. To change the model's dependencies, edit the multipliers
 and `baseOdds` in `causal.ts` (or the gated odds in `alignment.ts`) and keep
 `causalModel.notes` in step; the Beliefs panel's "How these factors connect" dialog
@@ -342,6 +366,8 @@ cell was authored vs. fell back. The fitted models train only on reasoned cells.
     [`src/shell/urlBeliefs.test.ts`](src/shell/urlBeliefs.test.ts) — the belief
     store (sliders, overrides, presets, URL loading) and share-link encoding;
     [`src/shell/ogPreview.test.ts`](src/shell/ogPreview.test.ts) — preview cards.
+  - [`src/shell/compute/jobs.test.ts`](src/shell/compute/jobs.test.ts) — the
+    worker jobs: results that can cross to the worker, and agreement with the engine.
   - [`src/shell/smoke.test.tsx`](src/shell/smoke.test.tsx) — renders the **whole
     component tree** once via `renderToString` to catch engine↔viz wiring crashes
     a type-check can't see.
@@ -350,6 +376,13 @@ cell was authored vs. fell back. The fitted models train only on reasoned cells.
   (sums to 1, cells in range, 3,456 authored).
 
 ## Gotchas
+
+- **Whose beliefs are on screen.** The store is in one of two modes
+  (`beliefMode`): `custom`, the user's own beliefs, or `preset`, a lab's or
+  figure's view. Loading a preset saves the user's own set (`own`) and
+  `backToOwn` restores it; editing a preset makes the result the user's own and
+  records where it started (`startedFrom`). The scrolling preset ticker is
+  ambient and never changes the beliefs shown.
 
 - **GitHub Pages auto-deploy is currently paused.** In
   [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) the `push`

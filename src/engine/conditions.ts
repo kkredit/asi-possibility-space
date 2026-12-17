@@ -14,7 +14,8 @@ import type {
 import { analyze } from '@engine/analyze';
 import { actionJoint, withMarginal } from '@engine/actions';
 import { worldFor, type MakeJoint } from '@engine/causal';
-import { scenarioKey, type Pins } from '@engine/scenarios';
+import type { Pins } from '@engine/scenarios';
+import { scenarioIndex, scenarioLayout } from '@engine/layout';
 
 /**
  * Conditional contrast — "under what conditions is choice X favorable?"
@@ -113,13 +114,14 @@ function groupByRest(
   jointProbability?: (s: Scenario) => number,
 ): RestGroup[] {
   const scenarios = analyze(dataset, credences, weights, evaluator, given, jointProbability).scenarios;
-  const map = new Map<string, { rest: Record<FactorId, StateId>; prob: number; a?: number; b?: number }>();
-  // Rest key = the scenario's (memoized) key minus the decision factor's segment —
-  // avoids building + sorting a fresh rest object per scenario (the sweep calls
-  // this 51×, so that's ~180k spared object churns per sweep).
-  const segment = new RegExp(`(^|\\|)${decision.factor}:[^|]*`);
+  const map = new Map<number, { rest: Record<FactorId, StateId>; prob: number; a?: number; b?: number }>();
+  // Rest key = the scenario's position with the decision factor's digit zeroed.
+  const L = scenarioLayout(dataset);
+  const digit = L.stateIdx[decision.factor];
+  const stride = L.stride[decision.factor];
   for (const s of scenarios) {
-    const key = scenarioKey(s.scenario).replace(segment, '$1').replace(/^\|/, '').replace(/\|\|/, '|');
+    const i = scenarioIndex(L, s.scenario);
+    const key = i - digit[i] * stride;
     let g = map.get(key);
     if (!g) {
       const rest = { ...s.scenario };

@@ -1,30 +1,25 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, FormControl, MenuItem, Select, Stack, Typography } from '@mui/material';
 import { dataset } from '@model/dataset';
-import type { Credences, Evaluator, FactorId, Scenario, StateId, SubCredences, ValueDimensionId, ValueVector } from '@model/types';
-import { beliefThreshold, conditionalContrast, contrastGrid, sensitivity, subfactorSensitivity, zeroVector, type Decision, type MakeJoint } from '@engine/index';
-import type { Pins } from '@engine/scenarios';
-import { Panel } from '@shell/Panel';
+import type { FactorId, Scenario, StateId, ValueDimensionId } from '@model/types';
+import { conditionalContrast, contrastGrid, getEvaluator, zeroVector, type Decision } from '@engine/index';
+import type { Beliefs } from '@shell/compute/jobs';
+import { useJob } from '@shell/compute/useJob';
+import { Calculating, Panel } from '@shell/Panel';
 import { c, fonts, valueColor } from '@shell/theme';
 import { Tornado } from '@viz/Tornado';
 import { ConditionTornado } from '@viz/ConditionTornado';
 import { ConditionHeatmap } from '@viz/ConditionHeatmap';
-import { BeliefThreshold } from '@viz/BeliefThreshold';
+import { SweepPanel } from '@shell/tabs/SweepPanel';
 import { ConditionList } from '@shell/tabs/ConditionList';
 import { InfoTip } from '@viz/InfoTip';
-import { VizHeading } from '@viz/VizHeading';
 import { DEV_TOOLS } from '@shell/devTools';
 
+const stateSelectSx = { fontFamily: fonts.display, fontSize: '0.84rem' };
+
 interface Props {
-  credences: Credences;
-  /** Sub-layer beliefs (present while the alignment deep-dive is deriving). */
-  subCredences?: SubCredences;
-  weights: ValueVector;
-  evaluator: Evaluator;
-  pins: Pins;
-  jointProbability?: (s: Scenario) => number;
-  /** Joint factory for the tools that revise beliefs (sweeps, sub-belief changes). */
-  makeJoint?: MakeJoint;
+  beliefs: Beliefs;
+  jointProbability: (s: Scenario) => number;
 }
 
 // The design doc's canonical opening question — "is open-sourcing the frontier
@@ -38,10 +33,11 @@ const DEFAULT_DECISION: Decision = { factor: 'powerConcentration', toward: 'diff
  * chosen factor-state — under what conditions it's favorable (the interventional
  * contrast, its cruxes, favorable-when lists, two-way map and break-even sweep).
  */
-const SUB_PARENT: Record<string, string> = Object.fromEntries((dataset.subfactors ?? []).map((sf) => [sf.id, sf.parent]));
-const SUB_ROW_IDS = new Set(Object.keys(SUB_PARENT));
+const SUB_ROW_IDS = new Set((dataset.subfactors ?? []).map((sf) => sf.id));
 
-export function FactorsTab({ credences, subCredences, weights, evaluator, pins, jointProbability, makeJoint }: Props) {
+export function FactorsTab({ beliefs, jointProbability }: Props) {
+  const { credences, weights, pins } = beliefs;
+  const evaluator = getEvaluator(beliefs.evaluatorId);
   // ── sensitivity tornado (measurable on weighted EV or a single value dimension) ─
   const [sensDim, setSensDim] = useState<'weighted' | ValueDimensionId>('weighted');
   const sensWeights = useMemo(
@@ -49,17 +45,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
     [sensDim, weights],
   );
   const sensMeasureLabel = sensDim === 'weighted' ? 'expected value' : dataset.valueDimensions.find((d) => d.id === sensDim)!.label.toLowerCase();
-  const sens = useMemo(() => {
-    const factorRows = sensitivity(dataset, credences, sensWeights, evaluator, pins, jointProbability);
-    // With the deep dive active, the subfactors join the tornado (their swing is
-    // computed by pinning each sub-state and re-deriving the parents).
-    const subRows = subCredences
-      ? subfactorSensitivity(dataset, credences, subCredences, sensWeights, evaluator, pins, makeJoint)
-      : [];
-    // Each deep-dive belief sits under the factor it is a cause of.
-    const byStake = (a: { stake: number }, b: { stake: number }) => b.stake - a.stake;
-    return [...factorRows].sort(byStake).flatMap((row) => [row, ...subRows.filter((r) => SUB_PARENT[r.factorId] === row.factorId).sort(byStake)]);
-  }, [credences, subCredences, sensWeights, evaluator, pins, jointProbability, makeJoint]);
+  const sens = useJob('tornado', [beliefs, sensWeights]).data;
 
   // ── interventional contrast: "under what conditions is factor = state favorable?" ─
   const [decision, setDecision] = useState<Decision>(DEFAULT_DECISION);
@@ -92,6 +78,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
   );
   const labelOf = (fid: string) => dataset.factors.find((f) => f.id === fid)?.label ?? fid;
 
+  const sweepFactors = useMemo(() => dataset.factors.filter((f) => f.id !== decision.factor), [decision.factor]);
   const [sweep, setSweep] = useState<{ factor: FactorId; state: StateId } | null>(null);
   const sweepFactorId =
     sweep && sweep.factor !== decision.factor && dataset.factors.some((f) => f.id === sweep.factor)
@@ -102,29 +89,17 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
     sweep && sweep.factor === sweepFactorId && sweepFactor.states.some((s) => s.id === sweep.state)
       ? sweep.state
       : sweepFactor.states[0].id;
-  const sweepStateLabel = sweepFactor.states.find((s) => s.id === sweepStateId)?.label ?? sweepStateId;
-  // The 51-point sweep is the tab's most expensive block: compute it after first
-  // paint (mounted) and at deferred priority, so tab switches and slider drags
-  // stay responsive while the sweep fills in.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const deferredCredences = useDeferredValue(credences);
-  const threshold = useMemo(
-    () =>
-      mounted
-        ? beliefThreshold(dataset, deferredCredences, weights, evaluator, decision, sweepFactorId, sweepStateId, pins, makeJoint)
-        : null,
-    [mounted, deferredCredences, weights, evaluator, decision, sweepFactorId, sweepStateId, pins, makeJoint],
-  );
+  // The sweep is the costliest block, so it waits for the sliders to come to rest.
+  const threshold = useJob('factorSweep', [beliefs, decision, sweepFactorId, sweepStateId], { settleMs: 200, priority: 1 });
 
-  const stateSelectSx = { fontFamily: fonts.display, fontSize: '0.84rem' };
 
 
   return (
     <>
       <Panel>
+        {sens ? null : <Calculating />}
         <Tornado
-          rows={sens}
+          rows={sens ?? []}
           childRows={SUB_ROW_IDS}
           measureLabel={sensMeasureLabel}
           control={
@@ -243,55 +218,20 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
         </Panel>
       ) : null}
 
-      <Panel>
-        <VizHeading
-          title="How sure would you need to be?"
-          info={
+      <SweepPanel
+        info={
             <>
               Sweeps your credence in one factor-state from 0 to 100% and traces the choice's net EV,
               marking the break-even credence where the verdict flips. Each point is a different belief, so
               the factors it causes move with it.
             </>
-          }
-        />
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{
-            alignItems: "center",
-            flexWrap: "wrap",
-            mt: 0.5,
-            mb: 1.5
-          }}>
-          <Typography variant="caption" sx={{ color: c.mute }}>credence in</Typography>
-          <FormControl size="small" sx={{ minWidth: 190 }}>
-            <Select
-              value={sweepFactorId}
-              onChange={(e) => {
-                const f = dataset.factors.find((x) => x.id === e.target.value)!;
-                setSweep({ factor: f.id, state: f.states[0].id });
-              }}
-              sx={stateSelectSx}
-            >
-              {dataset.factors
-                .filter((f) => f.id !== decision.factor)
-                .map((f) => (
-                  <MenuItem key={f.id} value={f.id} sx={stateSelectSx}>{f.label}</MenuItem>
-                ))}
-            </Select>
-          </FormControl>
-          <Typography sx={{ color: c.faint, fontFamily: fonts.body }}>=</Typography>
-          <FormControl size="small" sx={{ minWidth: 130 }}>
-            <Select value={sweepStateId} onChange={(e) => setSweep({ factor: sweepFactorId, state: e.target.value })} sx={stateSelectSx}>
-              {sweepFactor.states.map((s) => (
-                <MenuItem key={s.id} value={s.id} sx={stateSelectSx}>{s.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Stack>
-        <BeliefThreshold data={threshold} factorLabel={sweepFactor.label} stateLabel={sweepStateLabel} />
-      </Panel>
+        }
+        factors={sweepFactors}
+        factorId={sweepFactorId}
+        stateId={sweepStateId}
+        onPick={setSweep}
+        sweep={threshold}
+      />
     </>
   );
 }
