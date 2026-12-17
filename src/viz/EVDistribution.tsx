@@ -137,7 +137,7 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
 
         {/* EV marker */}
         <line x1={xOf(ev)} x2={xOf(ev)} y1={padding.top - 8} y2={plotBottom} stroke={c.bone} strokeWidth={1.5} />
-        <text x={xOf(ev)} y={padding.top - 12} fill={c.bone} fontSize={11} fontFamily={fonts.mono} textAnchor={evAnchor}>
+        <text x={xOf(ev)} y={padding.top - 12} fill={c.bone} fontSize={12.5} fontFamily={fonts.mono} textAnchor={evAnchor}>
           EV {fmtSigned(ev)}
         </text>
 
@@ -148,7 +148,7 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
             x={xOf(v)}
             y={plotBottom + 16}
             fill={c.mute}
-            fontSize={11}
+            fontSize={12.5}
             fontFamily={fonts.mono}
             textAnchor={v === 0 ? 'middle' : v < 0 ? 'start' : 'end'}
           >
@@ -157,10 +157,10 @@ export function EVDistribution({ bins, ev, factors, valence }: Props) {
         ))}
 
         {/* spectrum end labels — on their own baseline so they never collide with the ticks */}
-        <text x={padding.left} y={plotBottom + 33} fill={c.red} fontSize={10} fontFamily={fonts.display} textAnchor="start">
+        <text x={padding.left} y={plotBottom + 33} fill={c.red} fontSize={11.5} fontFamily={fonts.display} textAnchor="start">
           extinction
         </text>
-        <text x={width - padding.right} y={plotBottom + 33} fill={c.teal} fontSize={10} fontFamily={fonts.display} textAnchor="end">
+        <text x={width - padding.right} y={plotBottom + 33} fill={c.teal} fontSize={11.5} fontFamily={fonts.display} textAnchor="end">
           flourishing
         </text>
       </svg>

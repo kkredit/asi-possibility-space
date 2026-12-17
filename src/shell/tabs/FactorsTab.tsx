@@ -38,6 +38,9 @@ const DEFAULT_DECISION: Decision = { factor: 'powerConcentration', toward: 'diff
  * chosen factor-state — under what conditions it's favorable (the interventional
  * contrast, its cruxes, favorable-when lists, two-way map and break-even sweep).
  */
+const SUB_PARENT: Record<string, string> = Object.fromEntries((dataset.subfactors ?? []).map((sf) => [sf.id, sf.parent]));
+const SUB_ROW_IDS = new Set(Object.keys(SUB_PARENT));
+
 export function FactorsTab({ credences, subCredences, weights, evaluator, pins, jointProbability, makeJoint }: Props) {
   // ── sensitivity tornado (measurable on weighted EV or a single value dimension) ─
   const [sensDim, setSensDim] = useState<'weighted' | ValueDimensionId>('weighted');
@@ -53,7 +56,9 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
     const subRows = subCredences
       ? subfactorSensitivity(dataset, credences, subCredences, sensWeights, evaluator, pins, makeJoint)
       : [];
-    return [...factorRows, ...subRows].sort((a, b) => b.stake - a.stake);
+    // Each deep-dive belief sits under the factor it is a cause of.
+    const byStake = (a: { stake: number }, b: { stake: number }) => b.stake - a.stake;
+    return [...factorRows].sort(byStake).flatMap((row) => [row, ...subRows.filter((r) => SUB_PARENT[r.factorId] === row.factorId).sort(byStake)]);
   }, [credences, subCredences, sensWeights, evaluator, pins, jointProbability, makeJoint]);
 
   // ── interventional contrast: "under what conditions is factor = state favorable?" ─
@@ -120,6 +125,7 @@ export function FactorsTab({ credences, subCredences, weights, evaluator, pins, 
       <Panel>
         <Tornado
           rows={sens}
+          childRows={SUB_ROW_IDS}
           measureLabel={sensMeasureLabel}
           control={
             <FormControl size="small" variant="standard">

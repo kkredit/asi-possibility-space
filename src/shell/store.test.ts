@@ -77,7 +77,28 @@ describe('belief store — the causal world', () => {
     expect(s().activePresetId).toBeNull();
     s().reset();
     expect(s().credences).toEqual(baselineWorld(dataset).credences);
-    expect(s().browsing).toBe(true);
+    expect(s().startedFrom).toBeNull();
+  });
+
+  it('viewing a preset keeps the user’s own beliefs to return to', () => {
+    s().reset();
+    s().setCredence('takeoff', 'fast', 0.5);
+    const mine = s().credences;
+    s().applyPreset('yampolskiy');
+    s().applyPreset(presets[0].id);
+    expect(s().credences).not.toEqual(mine);
+    s().backToOwn();
+    expect(s().activePresetId).toBeNull();
+    expect(s().credences).toEqual(mine);
+  });
+
+  it('editing a preset makes it the user’s own, remembering where it started', () => {
+    s().reset();
+    s().applyPreset('yampolskiy');
+    s().setCredence('takeoff', 'fast', 0.5);
+    expect(s().activePresetId).toBeNull();
+    expect(s().startedFrom).toBe('yampolskiy');
+    expect(s().own).toBeNull();
   });
 
   it('initial state from a #preset= URL is that preset’s world, not the baseline', async () => {

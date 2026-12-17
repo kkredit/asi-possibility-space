@@ -82,8 +82,15 @@ function Masthead({ page, onNavigate }: { page: Page; onNavigate: (p: Page) => v
   const navLink = (p: Page, label: string) => (
     <Typography
       key={p}
+      component="button"
+      type="button"
+      aria-current={page === p ? 'page' : undefined}
       onClick={() => onNavigate(p)}
       sx={{
+        background: 'none',
+        border: 0,
+        p: 0,
+        '&:focus-visible': { outline: `2px solid ${c.accent}`, outlineOffset: 3, borderRadius: 0.5 },
         fontFamily: fonts.display,
         fontSize: '0.82rem',
         fontWeight: page === p ? 700 : 400,

@@ -94,7 +94,7 @@ export function ConditionTornado({ rows, decisionLabel }: Props) {
             );
           })}
           {[-m, 0, m].map((v, i) => (
-            <text key={i} x={xOf(v)} y={height - 8} fill={c.mute} fontSize={11} fontFamily={fonts.mono} textAnchor="middle">
+            <text key={i} x={xOf(v)} y={height - 8} fill={c.mute} fontSize={12.5} fontFamily={fonts.mono} textAnchor="middle">
               {v > 0 ? `+${v.toFixed(2)}` : v === 0 ? '0' : v.toFixed(2)}
             </text>
           ))}

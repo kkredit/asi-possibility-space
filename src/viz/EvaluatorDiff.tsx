@@ -63,10 +63,10 @@ export function EvaluatorDiff({ points, model = 'linear', xLabel = 'linear value
             <title>{`${model.toLowerCase()} ${p.linear.toFixed(2)} vs cached ${p.cached.toFixed(2)} · P=${(p.probability * 100).toFixed(1)}%`}</title>
           </circle>
         ))}
-        <text x={size / 2} y={size - 6} fill={c.mute} fontSize={11} fontFamily={fonts.display} textAnchor="middle">
+        <text x={size / 2} y={size - 6} fill={c.mute} fontSize={12.5} fontFamily={fonts.display} textAnchor="middle">
           {xLabel}
         </text>
-        <text x={12} y={size / 2} fill={c.mute} fontSize={11} fontFamily={fonts.display} textAnchor="middle" transform={`rotate(-90 12 ${size / 2})`}>
+        <text x={12} y={size / 2} fill={c.mute} fontSize={12.5} fontFamily={fonts.display} textAnchor="middle" transform={`rotate(-90 12 ${size / 2})`}>
           hand-reasoned value →
         </text>
       </svg>

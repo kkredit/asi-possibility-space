@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -19,7 +19,8 @@ import {
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import LinkIcon from '@mui/icons-material/Link';
 import { dataset } from '@model/dataset';
-import { causalParents, childFactorIds, evaluators } from '@engine/index';
+import { presets } from '@model/presets';
+import { causalParents, childFactorIds, evaluators, impliedSubCredences } from '@engine/index';
 import { FACTOR_KINDS, type Factor, type FactorKind, type Subfactor } from '@model/types';
 import { beliefMode, setHashParam, useBeliefs } from '@shell/store';
 import { encodeBeliefs } from '@shell/urlBeliefs';
@@ -187,7 +188,7 @@ function FactorControl({ factor }: { factor: Factor }) {
           }
         >
           <Typography sx={{ fontSize: '0.66rem', color: overridden ? c.accent : c.faint, mt: 0.25, cursor: 'default' }}>
-            {overridden ? 'base rate set by you · ' : 'computed from its causes'}
+            {overridden ? 'level set directly · ' : 'computed from its causes'}
             {overridden ? (
               <Link component="button" type="button" onClick={() => clearOverride(factor.id)} sx={{ fontSize: '0.66rem', color: c.accent, textDecorationColor: c.accent, verticalAlign: 'baseline' }}>
                 use computed
@@ -203,10 +204,11 @@ function FactorControl({ factor }: { factor: Factor }) {
 
 
 /** One deep-dive subfactor: like a factor row, minus pins, plus its gate hint. */
-function SubfactorControl({ sub }: { sub: Subfactor }) {
+function SubfactorControl({ sub, implied }: { sub: Subfactor; implied?: Record<string, number> }) {
   const dist = useBeliefs((s) => s.subCredences[sub.id]);
   const setSubCredence = useBeliefs((s) => s.setSubCredence);
   const [learnOpen, setLearnOpen] = useState(false);
+  const shifted = !!implied && !!dist && Object.keys(dist).some((st) => Math.abs((implied[st] ?? 0) - dist[st]) >= 0.005);
   const gateLabel = sub.gatedBy
     ? dataset.subfactors?.find((x) => x.id === sub.gatedBy)?.label ??
       dataset.factors.find((f) => f.id === sub.gatedBy)?.label
@@ -280,6 +282,13 @@ function SubfactorControl({ sub }: { sub: Subfactor }) {
           <Typography sx={{ ...monoPct, width: 34, textAlign: 'right', color: c.bone }}>
             {Math.round((dist?.[st.id] ?? 0) * 100)}
           </Typography>
+          {shifted ? (
+            <Tooltip title="What the tractability level you set implies for this belief. The research gates use this value." arrow>
+              <Typography sx={{ ...monoPct, width: 40, textAlign: 'right', color: c.amber, cursor: 'help' }}>
+                →{Math.round((implied?.[st.id] ?? 0) * 100)}
+              </Typography>
+            </Tooltip>
+          ) : null}
         </Stack>
       ))}
     </Box>
@@ -290,6 +299,8 @@ function SubfactorControl({ sub }: { sub: Subfactor }) {
 function DeepDive({ factor }: { factor: Factor }) {
   const subs = (dataset.subfactors ?? []).filter((sf) => sf.parent === factor.id);
   const [open, setOpen] = useState(false);
+  const world = useBeliefs((s) => s.world);
+  const implied = useMemo(() => impliedSubCredences(dataset, world), [world]);
   if (subs.length === 0) return null;
 
   return (
@@ -310,7 +321,7 @@ function DeepDive({ factor }: { factor: Factor }) {
       <Collapse in={open}>
         <Box sx={{ mt: 1 }}>
           {subs.map((sf) => (
-            <SubfactorControl key={sf.id} sub={sf} />
+            <SubfactorControl key={sf.id} sub={sf} implied={implied[sf.id]} />
           ))}
         </Box>
       </Collapse>
@@ -324,21 +335,19 @@ export function Controls() {
   const evaluatorId = useBeliefs((s) => s.evaluatorId);
   const setEvaluator = useBeliefs((s) => s.setEvaluator);
   const activePresetId = useBeliefs((s) => s.activePresetId);
-  const browsing = useBeliefs((s) => s.browsing);
+  const startedFrom = useBeliefs((s) => s.startedFrom);
   const reset = useBeliefs((s) => s.reset);
   const [netOpen, setNetOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const mode = beliefMode({ browsing, activePresetId });
+  const mode = beliefMode({ activePresetId });
+  const presetName = (id: string | null) => presets.find((p) => p.id === id)?.name;
 
   // Share the CURRENT beliefs: an active preset shares as `#preset=<id>`; anything
-  // custom is encoded whole into a compact `#beliefs=<base64url>` param. Sharing
-  // while browsing means something was actually chosen: lock in whatever the
-  // carousel currently has spotlighted (→ 'preset' mode) before reading state.
+  // custom is encoded whole into a compact `#beliefs=<base64url>` param.
   const copyLink = async () => {
     if (typeof window === 'undefined' || !navigator.clipboard) return;
-    if (mode === 'browsing' && activePresetId) useBeliefs.getState().applyPreset(activePresetId);
     const s = useBeliefs.getState();
     if (s.activePresetId) {
       setHashParam('beliefs', null);
@@ -372,17 +381,28 @@ export function Controls() {
           justifyContent: "space-between",
           alignItems: "center"
         }}>
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline' }}>
+        <Stack spacing={0}>
           <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: '1.05rem', letterSpacing: '0.01em', color: c.bone }}>
             Beliefs
           </Typography>
-          {mode === 'browsing' && (
-            <Tooltip title="The carousel above is auto-cycling presets; pick one, edit a slider, or Reset to take over." arrow>
-              <Typography sx={{ fontFamily: fonts.display, fontSize: '0.68rem', color: c.faint, cursor: 'default' }}>
-                browsing…
-              </Typography>
-            </Tooltip>
-          )}
+          <Tooltip
+            title={
+              mode === 'preset'
+                ? 'These sliders show this preset’s stated view. Move any of them and the result becomes your own beliefs.'
+                : 'These sliders are your own beliefs. Move any of them.'
+            }
+            arrow
+          >
+            <Typography
+              sx={{ fontFamily: fonts.display, fontSize: '0.72rem', color: mode === 'preset' ? c.amber : c.accent, cursor: 'default' }}
+            >
+              {mode === 'preset'
+                ? `${presetName(activePresetId)}’s`
+                : startedFrom
+                  ? `yours · from ${presetName(startedFrom)}`
+                  : 'yours'}
+            </Typography>
+          </Tooltip>
         </Stack>
         <Stack direction="row" spacing={0.5}>
           <Button

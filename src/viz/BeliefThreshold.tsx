@@ -61,7 +61,7 @@ export function BeliefThreshold({ data, factorLabel, stateLabel }: Props) {
 
         {/* current credence marker */}
         <line x1={xOf(data.currentP)} x2={xOf(data.currentP)} y1={pad.top} y2={pad.top + plotH} stroke={c.bone} strokeWidth={1} opacity={0.5} />
-        <text x={xOf(data.currentP)} y={pad.top - 3} fill={c.mute} fontSize={9} fontFamily={fonts.mono} textAnchor="middle">
+        <text x={xOf(data.currentP)} y={pad.top - 3} fill={c.mute} fontSize={11} fontFamily={fonts.mono} textAnchor="middle">
           now {Math.round(data.currentP * 100)}%
         </text>
 
@@ -72,7 +72,7 @@ export function BeliefThreshold({ data, factorLabel, stateLabel }: Props) {
         {data.crossings.map((x, i) => (
           <g key={i}>
             <circle cx={xOf(x.p)} cy={zeroY} r={3.5} fill={c.bone} />
-            <text x={xOf(x.p)} y={pad.top + plotH + 12} fill={c.bone} fontSize={9} fontFamily={fonts.mono} textAnchor="middle">
+            <text x={xOf(x.p)} y={pad.top + plotH + 12} fill={c.bone} fontSize={11} fontFamily={fonts.mono} textAnchor="middle">
               {Math.round(x.p * 100)}%
             </text>
           </g>
@@ -80,7 +80,7 @@ export function BeliefThreshold({ data, factorLabel, stateLabel }: Props) {
 
         {/* axis ticks */}
         {[0, 0.5, 1].map((p) => (
-          <text key={p} x={xOf(p)} y={height - 6} fill={c.faint} fontSize={9} fontFamily={fonts.mono} textAnchor={p === 0 ? 'start' : p === 1 ? 'end' : 'middle'}>
+          <text key={p} x={xOf(p)} y={height - 6} fill={c.faint} fontSize={11} fontFamily={fonts.mono} textAnchor={p === 0 ? 'start' : p === 1 ? 'end' : 'middle'}>
             {Math.round(p * 100)}%
           </text>
         ))}

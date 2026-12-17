@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { dataset } from '@model/dataset';
 import { enumerateScenarios } from '@engine/scenarios';
 import {
+  baselineWorld,
   buildWorld,
   causalJoint,
+  impliedSubCredences,
   causalParents,
   childFactorIds,
   jointMarginals,
@@ -128,5 +130,24 @@ describe('worldFor / statedWorld / reviseJoint', () => {
   it('causalJoint with no tilts is the plain product of roots and rules', () => {
     const j = causalJoint(dataset, cr, subs);
     for (const s of enumerateScenarios(dataset.factors).slice(0, 200)) expect(j(s)).toBeCloseTo(world.joint(s), 14);
+  });
+});
+
+describe('implied sub-beliefs', () => {
+  it('are the stated ones without a tractability override', () => {
+    const w = baselineWorld(dataset);
+    expect(impliedSubCredences(dataset, w)).toEqual(w.subCredences);
+  });
+
+  it('shift toward the states that explain an overridden tractability, and reproduce it', () => {
+    const base = baselineWorld(dataset);
+    const target = { easy: 0.02, hard: 0.08, nearImpossible: 0.9 };
+    const tilt = solveTilt(dataset, base.credences, base.subCredences, {}, 'tractability', target);
+    const w = buildWorld(dataset, base.credences, base.subCredences, { tractability: tilt });
+    const implied = impliedSubCredences(dataset, w);
+    expect(implied.interpLegibility.opaque).toBeGreaterThan(base.subCredences.interpLegibility.opaque);
+    for (const dist of Object.values(implied)) expect(Object.values(dist).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    expect(w.credences.tractability.nearImpossible).toBeCloseTo(0.9, 6);
+    expect(implied.interpResearch).toEqual(base.subCredences.interpResearch);
   });
 });

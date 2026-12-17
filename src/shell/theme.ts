@@ -8,8 +8,8 @@ export const c = {
   panel2: '#1A2029', // inset / controls
   line: '#232B3A', // hairlines
   bone: '#E8E6DF', // primary text — warm off-white
-  mute: '#8A93A6', // secondary text
-  faint: '#5B6473', // tertiary / disabled
+  mute: '#9AA3B5', // secondary text
+  faint: '#737D8F', // tertiary / disabled
   // diverging value spectrum (the semantic spine)
   red: '#E4564A', // extinction
   slate: '#5A6577', // neutral

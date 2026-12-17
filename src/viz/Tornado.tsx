@@ -6,6 +6,8 @@ import { wrapLabel } from '@viz/text';
 
 interface Props {
   rows: SensitivityRow[];
+  /** Rows drawn as components of the row above them (indented, lighter). */
+  childRows?: Set<string>;
   /** What the swing is measured on (e.g. "expected value", "agency"). */
   measureLabel?: string;
   /** Optional control (e.g. a dimension selector) rendered in the header. */
@@ -17,7 +19,7 @@ interface Props {
  * full EV range as a faint band, a dot per state sized by how likely that state is
  * now, and the row's stake (the ranking key) as the number.
  */
-export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
+export function Tornado({ rows, childRows, measureLabel = 'EV', control }: Props) {
   const width = 880;
   const rowH = 40;
   const labelW = 250;
@@ -42,7 +44,7 @@ export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
         {control}
       </Stack>
       <Typography variant="caption" sx={{ color: c.mute, display: 'block', mb: 1 }}>
-        where each state of a factor would put {measureLabel}: dots are states, sized by how likely you think each is; the line is where you are now. Ranked by what is at stake: for a fact, the shift you should expect from learning the answer; for a lever, the gain still on the table.
+        where each state of a factor would put {measureLabel}: dots are states, sized by how likely you think each is; the line is where you are now. Ranked by what is at stake: for a fact, the shift you should expect from learning the answer; for a lever, the gain still on the table. Rows marked ↳ are the deep-dive beliefs behind the factor above them.
       </Typography>
       <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sensitivity tornado">
         <line x1={xOf(0)} x2={xOf(0)} y1={chartTop} y2={rows.length * rowH + chartTop} stroke={c.faint} strokeDasharray="2 4" />
@@ -54,12 +56,13 @@ export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
           const x1 = xOf(Math.min(r.evLow, r.evHigh));
           const x2 = xOf(Math.max(r.evLow, r.evHigh));
           const barW = Math.max(3, x2 - x1);
-          const labelLines = wrapLabel(r.label, 24, 2);
+          const child = childRows?.has(r.factorId) ?? false;
+          const labelLines = wrapLabel(child ? `↳ ${r.label}` : r.label, child ? 26 : 24, 2);
           return (
             <g key={r.factorId}>
-              <text x={0} y={y + rowH / 2} fill={c.bone} fontSize={13} fontFamily={fonts.display} dominantBaseline="middle">
+              <text x={child ? 14 : 0} y={y + rowH / 2} fill={child ? c.mute : c.bone} fontSize={child ? 12 : 13} fontFamily={fonts.display} dominantBaseline="middle">
                 {labelLines.map((line, li) => (
-                  <tspan key={li} x={0} dy={li === 0 ? (labelLines.length > 1 ? -7 : 0) : 14}>
+                  <tspan key={li} x={child ? 14 : 0} dy={li === 0 ? (labelLines.length > 1 ? -7 : 0) : 14}>
                     {line}
                   </tspan>
                 ))}
@@ -72,14 +75,14 @@ export function Tornado({ rows, measureLabel = 'EV', control }: Props) {
                   <title>{`${r.label} = ${st.label}: EV ${st.ev.toFixed(2)} · ${Math.round(st.p * 100)}% likely`}</title>
                 </circle>
               ))}
-              <text x={x2 + 14} y={y + rowH / 2} fill={c.mute} fontSize={12} fontFamily={fonts.mono} dominantBaseline="middle">
+              <text x={x2 + 14} y={y + rowH / 2} fill={c.mute} fontSize={13} fontFamily={fonts.mono} dominantBaseline="middle">
                 {r.stake.toFixed(2)}
               </text>
             </g>
           );
         })}
         {[-1, 0, 1].map((v) => (
-          <text key={v} x={xOf(v)} y={height - 8} fill={c.mute} fontSize={11} fontFamily={fonts.mono} textAnchor="middle">
+          <text key={v} x={xOf(v)} y={height - 8} fill={c.mute} fontSize={12.5} fontFamily={fonts.mono} textAnchor="middle">
             {v > 0 ? '+1' : v}
           </text>
         ))}

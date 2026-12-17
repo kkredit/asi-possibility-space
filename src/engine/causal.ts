@@ -394,6 +394,33 @@ export function solveTilt(
   return w;
 }
 
+/**
+ * The sub-beliefs a world implies once its table children's tilts are read as
+ * evidence. Sub-beliefs no tilted table rule reads are returned as stated.
+ */
+export function impliedSubCredences(dataset: Dataset, world: World): SubCredences {
+  const out: SubCredences = { ...world.subCredences };
+  for (const rule of rulesOf(dataset)) {
+    const tilt = world.tilts[rule.factor];
+    if (rule.kind !== 'cpt' || !tilt) continue;
+    const post: Record<string, Record<StateId, number>> = Object.fromEntries(rule.parents.map((p) => [p, {}]));
+    let total = 0;
+    for (const key of Object.keys(rule.cpt)) {
+      const states = key.split('|');
+      let w = 0;
+      for (const [st, p] of Object.entries(rule.cpt[key])) w += p * (tilt[st] ?? 1);
+      rule.parents.forEach((p, i) => (w *= out[p]?.[states[i]] ?? 0));
+      total += w;
+      rule.parents.forEach((p, i) => (post[p][states[i]] = (post[p][states[i]] ?? 0) + w));
+    }
+    if (total <= 0) continue;
+    for (const p of rule.parents) {
+      out[p] = Object.fromEntries(Object.keys(world.subCredences[p]).map((st) => [st, (post[p][st] ?? 0) / total]));
+    }
+  }
+  return out;
+}
+
 /** Resolve a belief state: the joint and every factor's marginal. */
 export function buildWorld(dataset: Dataset, credences: Credences, subCredences: SubCredences, tilts: Tilts = {}): World {
   const joint = causalJoint(dataset, credences, subCredences, tilts);

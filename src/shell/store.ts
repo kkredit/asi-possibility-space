@@ -8,25 +8,22 @@ import { baselineWorld, buildWorld, childFactorIds, solveTilt, statedWorld, type
 import { decodeBeliefs, sharedWorld } from '@shell/urlBeliefs';
 
 /**
- * The three states every belief-input surface (URL, preset dropdown, sliders, the
- * "Beliefs" panel) agrees on and reflects consistently, though each shows it
- * differently:
- *   - 'browsing': nothing has been specified yet — the preset carousel is auto-
- *     cycling and live-driving credences/weights so the headline and sliders track
- *     whichever entity is currently spotlighted, but the URL and dropdown stay
- *     neutral since no real choice has been made.
- *   - 'preset':   a specific entity was deliberately chosen (dropdown, clicking the
- *     carousel's spotlighted card, or a `#preset=<id>` link).
- *   - 'custom':   the credences were hand-edited away from any preset, or arrived
- *     via a `#beliefs=<encoded>` link.
- * Any deliberate action (a pick, a slider edit, Reset) ends 'browsing' for good;
- * Reset returns to 'browsing' rather than a silent, unlabeled baseline.
+ * Whose beliefs the sliders show:
+ *   - 'custom': the user's own. The app starts here, at the default beliefs.
+ *   - 'preset': a lab's or figure's stated view, loaded by a deliberate pick or a
+ *     `#preset=<id>` link. Editing anything makes the result the user's own.
  */
-export type BeliefMode = 'browsing' | 'preset' | 'custom';
+export type BeliefMode = 'preset' | 'custom';
 
-export function beliefMode(s: Pick<BeliefState, 'browsing' | 'activePresetId'>): BeliefMode {
-  if (s.browsing) return 'browsing';
+export function beliefMode(s: Pick<BeliefState, 'activePresetId'>): BeliefMode {
   return s.activePresetId !== null ? 'preset' : 'custom';
+}
+
+/** The user's own beliefs, kept while a preset is on screen. */
+interface OwnBeliefs {
+  world: World;
+  weights: ValueVector;
+  startedFrom: string | null;
 }
 
 export interface BeliefState {
@@ -44,9 +41,10 @@ export interface BeliefState {
   pins: Pins;
   /** Which preset the current credences came from, or null once edited. */
   activePresetId: string | null;
-  /** True while nothing has been specified yet and the preset carousel owns the
-   *  credences (see BeliefMode). Any deliberate action clears it for good. */
-  browsing: boolean;
+  /** The preset the user's own beliefs were edited from, if any. */
+  startedFrom: string | null;
+  /** The user's own beliefs, saved while a preset is on screen. */
+  own: OwnBeliefs | null;
 
   setCredence: (factor: FactorId, state: StateId, value: number) => void;
   setSubCredence: (subfactor: SubfactorId, state: StateId, value: number) => void;
@@ -55,15 +53,10 @@ export interface BeliefState {
   setWeight: (dim: ValueDimensionId, value: number) => void;
   setEvaluator: (id: string) => void;
   setPin: (factor: FactorId, state: StateId | null) => void;
-  /** Deliberately choose a preset: ends 'browsing', writes `#preset=<id>`. */
+  /** Show a preset's view, keeping the user's own beliefs to return to. */
   applyPreset: (id: string) => void;
-  /** The carousel's live-drive while 'browsing': applies a preset's credences
-   *  without writing the URL or leaving 'browsing' — a look, not a choice. */
-  previewPreset: (id: string) => void;
-  /** Re-enter 'browsing' from wherever the carousel currently is — used by its
-   *  Resume control. Unlike `reset`, this leaves credences/weights untouched
-   *  (the next carousel tick overwrites them within moments regardless). */
-  resumeBrowsing: () => void;
+  /** Leave a preset and return to the user's own beliefs. */
+  backToOwn: () => void;
   reset: () => void;
 }
 
@@ -137,7 +130,8 @@ function baselineState() {
     evaluatorId: 'cached',
     pins: {} as Pins,
     activePresetId: null as string | null,
-    browsing: true,
+    startedFrom: null as string | null,
+    own: null as OwnBeliefs | null,
   };
 }
 
@@ -146,18 +140,19 @@ function initialState() {
   const state = baselineState();
   const shared = readUrlBeliefs();
   if (shared) {
-    return { ...state, ...fromWorld(sharedWorld(shared)), weights: shared.weights, activePresetId: null, browsing: false };
+    return { ...state, ...fromWorld(sharedWorld(shared)), weights: shared.weights };
   }
   const urlId = readUrlPresetId();
   if (!urlId) return state;
-  return { ...state, ...presetState(urlId), activePresetId: urlId, browsing: false };
+  return { ...state, ...presetState(urlId), activePresetId: urlId };
 }
+
+const edited = (s: BeliefState) => ({ activePresetId: null, own: null, startedFrom: s.activePresetId ?? s.startedFrom });
 
 export const useBeliefs = create<BeliefState>((set) => ({
   ...initialState(),
 
-  // Manual credence/weight edits mean the beliefs no longer match a preset, and end
-  // 'browsing' for good — a hand-edit is a deliberate action, not ambient scrolling.
+  // Editing a preset's view makes the result the user's own beliefs.
   setCredence: (factor, state, value) =>
     set((s) => {
       if (s.activePresetId) writeUrlPresetId(null);
@@ -171,14 +166,14 @@ export const useBeliefs = create<BeliefState>((set) => ({
             [factor]: solveTilt(dataset, s.credences, s.subCredences, s.tilts, factor, target),
           })
         : resolve({ ...s.credences, [factor]: target }, s.subCredences, s.tilts);
-      return { activePresetId: null, browsing: false, ...resolved };
+      return { ...edited(s), ...resolved };
     }),
 
   setWeight: (dim, value) =>
     set((s) => {
       if (s.activePresetId) writeUrlPresetId(null);
       clearUrlBeliefs();
-      return { activePresetId: null, browsing: false, weights: { ...s.weights, [dim]: Math.max(0, value) } };
+      return { ...edited(s), weights: { ...s.weights, [dim]: Math.max(0, value) } };
     }),
 
   setSubCredence: (subfactor, state, value) =>
@@ -186,7 +181,7 @@ export const useBeliefs = create<BeliefState>((set) => ({
       if (s.activePresetId) writeUrlPresetId(null);
       clearUrlBeliefs();
       const subCredences = { ...s.subCredences, [subfactor]: withMarginal(s.subCredences[subfactor], state, value) };
-      return { activePresetId: null, browsing: false, ...resolve(s.credences, subCredences, s.tilts) };
+      return { ...edited(s), ...resolve(s.credences, subCredences, s.tilts) };
     }),
 
   clearOverride: (factor) =>
@@ -196,7 +191,7 @@ export const useBeliefs = create<BeliefState>((set) => ({
       clearUrlBeliefs();
       const tilts = { ...s.tilts };
       delete tilts[factor];
-      return { activePresetId: null, browsing: false, ...resolve(s.credences, s.subCredences, tilts) };
+      return { ...edited(s), ...resolve(s.credences, s.subCredences, tilts) };
     }),
 
   setEvaluator: (id) => set({ evaluatorId: id }),
@@ -213,18 +208,22 @@ export const useBeliefs = create<BeliefState>((set) => ({
     if (!presets.some((p) => p.id === id)) return;
     clearUrlBeliefs();
     writeUrlPresetId(id);
-    set({ activePresetId: id, browsing: false, ...presetState(id) });
+    set((s) => ({
+      own: s.activePresetId === null ? { world: s.world, weights: s.weights, startedFrom: s.startedFrom } : s.own,
+      activePresetId: id,
+      startedFrom: null,
+      ...presetState(id),
+    }));
   },
 
-  previewPreset: (id) => {
-    if (!presets.some((p) => p.id === id)) return;
-    set({ activePresetId: id, ...presetState(id) });
-  },
-
-  resumeBrowsing: () => {
+  backToOwn: () => {
     writeUrlPresetId(null);
     clearUrlBeliefs();
-    set({ browsing: true });
+    set((s) => {
+      if (s.activePresetId === null) return {};
+      const own = s.own ?? { world: baselineWorld(dataset), weights: { ...dataset.defaultWeights }, startedFrom: null };
+      return { activePresetId: null, own: null, startedFrom: own.startedFrom, weights: own.weights, ...fromWorld(own.world) };
+    });
   },
 
   reset: () => {

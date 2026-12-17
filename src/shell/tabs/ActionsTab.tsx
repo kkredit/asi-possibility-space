@@ -41,10 +41,12 @@ interface Props {
  * moves); each action is scored as an intervention on the active joint.
  */
 export function ActionsTab({ credences, subCredences, weights, evaluator, pins, ranking, makeJoint }: Props) {
-  const [actionId, setActionId] = useState<string>(dataset.actions[0].id);
+  // Follows the top-ranked action until the user picks one.
+  const [pickedAction, setActionId] = useState<string | null>(null);
+  const actionId = pickedAction ?? ranking.ranked[0]?.action.id ?? dataset.actions[0].id;
   const action = dataset.actions.find((a) => a.id === actionId)!;
   // 'gain' = absolute effect vs. doing nothing; 'margin' = vs. the best alternative.
-  const [metric, setMetric] = useState<ActionMetric>('margin');
+  const [metric, setMetric] = useState<ActionMetric>('gain');
 
   const ac = useMemo(
     () => actionConditions(dataset, credences, weights, evaluator, action, pins, metric, subCredences, makeJoint),
@@ -105,7 +107,7 @@ export function ActionsTab({ credences, subCredences, weights, evaluator, pins, 
             flexWrap: "wrap",
             mb: 1
           }}>
-          <Typography variant="overline" sx={{ color: c.mute }}>Under what conditions is an action best?</Typography>
+          <Typography variant="overline" sx={{ color: c.mute }}>When does an action help, and when is it the best one?</Typography>
         </Stack>
         <Stack
           direction="row"
@@ -132,8 +134,8 @@ export function ActionsTab({ credences, subCredences, weights, evaluator, pins, 
             onChange={(_, v) => v && setMetric(v)}
             sx={{ '& .MuiToggleButton-root': { fontFamily: fonts.display, fontSize: '0.7rem', textTransform: 'none', py: 0.25, px: 1, color: c.mute } }}
           >
-            <ToggleButton value="margin">best alternative</ToggleButton>
-            <ToggleButton value="gain">doing nothing (absolute)</ToggleButton>
+            <ToggleButton value="gain">doing nothing</ToggleButton>
+            <ToggleButton value="margin">the best other action</ToggleButton>
           </ToggleButtonGroup>
         </Stack>
 

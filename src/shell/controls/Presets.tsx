@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Dialog,
   DialogContent,
   DialogTitle,
+  Button,
   FormControl,
-  IconButton,
   Link,
   ListSubheader,
   MenuItem,
   Select,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
+  keyframes,
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import PauseIcon from '@mui/icons-material/Pause';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import type { Evaluator, Preset } from '@model/types';
 import { presets } from '@model/presets';
 import { dataset } from '@model/dataset';
@@ -121,10 +122,13 @@ const CAROUSEL_ITEM_WIDTH = 184; // px, including gap — drives both layout and
 const CAROUSEL_GAP = 10;
 const CAROUSEL_SPEED = 15; // px/sec — deliberately slow, ambient motion
 
-function CarouselCard({ p, isLeftmost, onClick }: { p: Preset; isLeftmost: boolean; onClick: () => void }) {
+function CarouselCard({ p, doom, active, onClick }: { p: Preset; doom: number | undefined; active: boolean; onClick: () => void }) {
   return (
     <Box
+      component="button"
+      type="button"
       onClick={onClick}
+      title={`Load ${p.name}’s view`}
       sx={{
         flexShrink: 0,
         width: CAROUSEL_ITEM_WIDTH - CAROUSEL_GAP,
@@ -133,97 +137,68 @@ function CarouselCard({ p, isLeftmost, onClick }: { p: Preset; isLeftmost: boole
         px: 1.1,
         display: 'flex',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1,
         borderRadius: 1.5,
-        border: `1px solid ${isLeftmost ? c.accent : c.line}`,
-        bgcolor: isLeftmost ? c.panel2 : 'transparent',
+        border: `1px solid ${active ? c.amber : c.line}`,
+        bgcolor: active ? c.panel2 : 'transparent',
+        color: 'inherit',
+        font: 'inherit',
         cursor: 'pointer',
-        opacity: isLeftmost ? 1 : 0.5,
-        transition: 'opacity 0.4s ease, border-color 0.4s ease, background-color 0.4s ease',
-        '&:hover': { opacity: 1, borderColor: c.accent },
+        '&:hover, &:focus-visible': { borderColor: c.accent, outline: 'none' },
       }}
     >
       <Typography noWrap sx={{ fontFamily: fonts.display, fontSize: '0.78rem', fontWeight: 600, color: c.bone }}>
         {p.name}
+      </Typography>
+      <Typography sx={{ fontFamily: fonts.mono, fontSize: '0.7rem', color: doom === undefined ? c.faint : valueColor(-doom), flexShrink: 0 }}>
+        {doom === undefined ? '…' : `${Math.round(doom * 100)}%`}
       </Typography>
     </Box>
   );
 }
 
 /**
- * A slowly, continuously scrolling filmstrip of presets. The leftmost card is the
- * "preview" — visually spotlighted, the only one clickable, and drives the actual
- * belief state live as it changes (via `onPreview`), so the headline and every
- * downstream view track whichever entity is currently spotlighted. The parent
- * controls `paused`, which freezes the strip in place once the user takes any real
- * action of their own (a manual pick, a slider edit, or Reset).
+ * A slowly scrolling strip of the featured presets, each with its implied p(doom).
+ * It is ambient: it never changes the beliefs on screen. Clicking a card loads that
+ * preset; hovering or focusing the strip holds it still.
  */
 function PresetCarousel({
-  paused,
-  onPreview,
+  doom,
+  activeId,
   onSelect,
 }: {
-  paused: boolean;
-  onPreview: (id: string) => void;
+  doom: Record<string, number>;
+  activeId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const [offset, setOffset] = useState(0);
-  const offsetRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
-  const lastTsRef = useRef<number | null>(null);
-  const lastIndexRef = useRef<number>(-1);
   const cycleWidth = CAROUSEL_ORDER.length * CAROUSEL_ITEM_WIDTH;
-
-  useEffect(() => {
-    if (paused) return;
-    const tick = (ts: number) => {
-      if (lastTsRef.current == null) lastTsRef.current = ts;
-      const dt = (ts - lastTsRef.current) / 1000;
-      lastTsRef.current = ts;
-      const next = (offsetRef.current + CAROUSEL_SPEED * dt) % cycleWidth;
-      offsetRef.current = next;
-      // The active card is the leftmost one that's FULLY visible — ceil, not floor,
-      // so a card sliding out past the left edge (partially clipped) isn't spotlighted.
-      const idx = Math.ceil(next / CAROUSEL_ITEM_WIDTH) % CAROUSEL_ORDER.length;
-      if (idx !== lastIndexRef.current) {
-        lastIndexRef.current = idx;
-        onPreview(CAROUSEL_ORDER[idx].id);
-      }
-      setOffset(next);
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-      lastTsRef.current = null;
-    };
-  }, [paused, cycleWidth, onPreview]);
-
-  const leftmostIndex = Math.ceil(offset / CAROUSEL_ITEM_WIDTH) % CAROUSEL_ORDER.length;
-  // Render the sequence twice back-to-back so the modulo wrap in the offset lands on
-  // an identical second copy — the loop point is invisible.
+  // The sequence is rendered twice so the wrap lands on an identical copy.
   const doubled = [...CAROUSEL_ORDER, ...CAROUSEL_ORDER];
-
-  // Clicking ANY visible card (not just the spotlighted one) selects it — and snaps
-  // the strip so that card becomes the leftmost/active one, matching the mode change
-  // to 'preset' (which naturally freezes the strip in place via the `paused` prop).
-  const handleCardClick = (idx: number) => {
-    const snapped = idx * CAROUSEL_ITEM_WIDTH;
-    offsetRef.current = snapped;
-    lastIndexRef.current = idx;
-    setOffset(snapped);
-    onSelect(CAROUSEL_ORDER[idx].id);
-  };
+  // A CSS animation runs on the compositor, so it stays smooth while the page computes.
+  const scroll = keyframes`to { transform: translate3d(-${cycleWidth}px, 0, 0); }`;
 
   return (
-    <Box sx={{ overflow: 'hidden', width: '100%', height: '100%' }}>
-      <Box sx={{ display: 'flex', height: '100%', transform: `translateX(-${offset}px)` }}>
+    <Box
+      sx={{
+        overflow: 'hidden',
+        width: '100%',
+        height: '100%',
+        '&:hover > div, &:focus-within > div': { animationPlayState: 'paused' },
+      }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          width: 'max-content',
+          height: '100%',
+          willChange: 'transform',
+          animation: `${scroll} ${cycleWidth / CAROUSEL_SPEED}s linear infinite`,
+          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+        }}
+      >
         {doubled.map((p, i) => (
-          <CarouselCard
-            key={`${p.id}-${i}`}
-            p={p}
-            isLeftmost={i % CAROUSEL_ORDER.length === leftmostIndex}
-            onClick={() => handleCardClick(i % CAROUSEL_ORDER.length)}
-          />
+          <CarouselCard key={`${p.id}-${i}`} p={p} doom={doom[p.id]} active={p.id === activeId} onClick={() => onSelect(p.id)} />
         ))}
       </Box>
     </Box>
@@ -232,26 +207,16 @@ function PresetCarousel({
 
 export function Presets() {
   const activePresetId = useBeliefs((s) => s.activePresetId);
-  const browsing = useBeliefs((s) => s.browsing);
+  const startedFrom = useBeliefs((s) => s.startedFrom);
   const applyPreset = useBeliefs((s) => s.applyPreset);
-  const previewPreset = useBeliefs((s) => s.previewPreset);
-  const resumeBrowsing = useBeliefs((s) => s.resumeBrowsing);
+  const backToOwn = useBeliefs((s) => s.backToOwn);
   const evaluatorId = useBeliefs((s) => s.evaluatorId);
   const [showSources, setShowSources] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const mode = beliefMode({ browsing, activePresetId });
-
-  // Pause/resume is a separate axis from mode: pausing just freezes the strip in
-  // place without leaving 'browsing' (the URL/dropdown stay neutral, credences stay
-  // on whatever was last spotlighted); resuming re-enters 'browsing' regardless of
-  // the mode it's resuming FROM. The strip only actually animates while both
-  // `mode === 'browsing'` and `scrolling` are true.
-  const [scrolling, setScrolling] = useState(true);
-  const resume = useCallback(() => {
-    setScrolling(true);
-    resumeBrowsing();
-  }, [resumeBrowsing]);
+  const mode = beliefMode({ activePresetId });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const origin = presets.find((p) => p.id === startedFrom);
 
   const active = presets.find((p) => p.id === activePresetId);
 
@@ -286,12 +251,6 @@ export function Presets() {
 
   const copyLink = async () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    // Sharing while browsing means something was actually chosen: lock in whatever's
-    // currently spotlighted (→ 'preset' mode, writes the URL) before copying it.
-    if (mode === 'browsing' && activePresetId) {
-      setScrolling(false);
-      applyPreset(activePresetId);
-    }
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
@@ -303,14 +262,38 @@ export function Presets() {
 
   return (
     <Panel>
-      <Typography sx={{ fontFamily: fonts.display, fontSize: '0.82rem', color: c.bone, mb: 1.25 }}>
-        Start from a well-known lab or figure, or set your own beliefs in the sliders below.
-      </Typography>
+      <Typography sx={{ ...sectionLabel, mb: 1 }}>Whose beliefs are you looking at?</Typography>
 
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: 'stretch' }}>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={mode}
+          onChange={(_, next: 'custom' | 'preset' | null) => {
+            if (next === 'custom') backToOwn();
+            else if (next === 'preset' || (next === null && mode === 'preset')) setMenuOpen(true);
+          }}
+          sx={{ flexShrink: 0, width: { xs: '100%', sm: 300 }, '& .MuiToggleButton-root': {
+              flex: 1,
+              fontFamily: fonts.display,
+              fontSize: '0.84rem',
+              textTransform: 'none',
+              color: c.mute,
+              borderColor: c.line,
+              '&.Mui-selected': { color: c.bone, bgcolor: c.panel2, boxShadow: `inset 0 0 0 1px ${c.accent}` },
+              '&.Mui-selected:hover': { bgcolor: c.panel2 },
+            } }}
+        >
+          <ToggleButton value="custom">Your own</ToggleButton>
+          <ToggleButton value="preset">A lab or figure’s</ToggleButton>
+        </ToggleButtonGroup>
+
         <FormControl size="small" sx={{ width: { xs: '100%', sm: 320 }, flexShrink: 0 }}>
           <Select
-            value={mode === 'browsing' ? '' : active ? active.id : ''}
+            open={menuOpen}
+            onOpen={() => setMenuOpen(true)}
+            onClose={() => setMenuOpen(false)}
+            value={active ? active.id : ''}
             displayEmpty
             onChange={(e) => applyPreset(e.target.value)}
             renderValue={(val) => {
@@ -329,22 +312,23 @@ export function Presets() {
           </Select>
         </FormControl>
 
-        <Tooltip title={mode === 'browsing' && scrolling ? 'Pause browsing' : 'Resume browsing'} arrow>
-          <IconButton
-            size="small"
-            onClick={() => (mode === 'browsing' && scrolling ? setScrolling(false) : resume())}
-            sx={{ color: c.faint, alignSelf: 'center', '&:hover': { color: c.accent } }}
-          >
-            {mode === 'browsing' && scrolling ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
-          </IconButton>
-        </Tooltip>
+        <Typography sx={{ flex: 1, minWidth: 0, alignSelf: 'center', fontSize: '0.78rem', color: c.mute, lineHeight: 1.4 }}>
+          {mode === 'preset'
+            ? 'The page shows this view. Move any slider to make it your own.'
+            : origin
+              ? `The page shows your beliefs, edited from ${origin.name}’s view.`
+              : 'The page shows your beliefs. Move any slider below.'}
+        </Typography>
+      </Stack>
 
-        <Box sx={{ flex: 1, minWidth: 0, height: 40 }}>
-          <PresetCarousel
-            paused={!(mode === 'browsing' && scrolling)}
-            onPreview={previewPreset}
-            onSelect={applyPreset}
-          />
+      <Stack direction="row" spacing={1.5} sx={{ mt: 1.5, alignItems: 'center' }}>
+        <Typography sx={{ ...sectionLabel, fontSize: '0.64rem', flexShrink: 0, color: c.faint }}>
+          Others’ p(doom)
+          <br />
+          click to load
+        </Typography>
+        <Box sx={{ flex: 1, minWidth: 0, height: 36 }}>
+          <PresetCarousel doom={presetDoom} activeId={activePresetId} onSelect={applyPreset} />
         </Box>
       </Stack>
 
@@ -386,6 +370,9 @@ export function Presets() {
           <Stack direction="row" spacing={2} sx={{
             alignItems: "center"
           }}>
+            <Button size="small" variant="outlined" onClick={backToOwn} sx={{ fontSize: '0.74rem', py: 0.25, color: c.bone, borderColor: c.accent }}>
+              ← Back to your own beliefs
+            </Button>
             <Link
               component="button"
               type="button"

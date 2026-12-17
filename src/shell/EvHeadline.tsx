@@ -94,8 +94,8 @@ export function EvHeadline({ ev, evVector, pDoom, pDisempowered, pFlourishing }:
             >
               {fmtSigned(ev, 3)}
             </Typography>
-            <Typography sx={{ fontFamily: fonts.mono, fontSize: '0.72rem', color: c.faint }}>
-              / 1.000
+            <Typography sx={{ fontSize: '0.74rem', color: c.mute, lineHeight: 1.35, maxWidth: 260 }}>
+              the average over every future, each scored from −1 (worst) to +1 (best)
             </Typography>
           </Stack>
 

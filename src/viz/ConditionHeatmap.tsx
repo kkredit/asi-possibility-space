@@ -47,13 +47,13 @@ export function ConditionHeatmap({ data }: Props) {
         <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Two-way contrast heatmap" style={{ maxWidth: width }}>
           {/* column headers */}
           {cols.map((col, j) => (
-            <text key={col.stateId} x={labelL + j * cellW + cellW / 2} y={labelT - 9} fill={c.mute} fontSize={11} fontFamily={fonts.display} textAnchor="middle">
+            <text key={col.stateId} x={labelL + j * cellW + cellW / 2} y={labelT - 9} fill={c.mute} fontSize={12.5} fontFamily={fonts.display} textAnchor="middle">
               {col.label.length > 13 ? col.label.slice(0, 12) + '…' : col.label}
             </text>
           ))}
           {rows.map((row, i) => (
             <g key={row.stateId}>
-              <text x={labelL - 8} y={labelT + i * cellH + cellH / 2} fill={c.mute} fontSize={11} fontFamily={fonts.display} textAnchor="end" dominantBaseline="middle">
+              <text x={labelL - 8} y={labelT + i * cellH + cellH / 2} fill={c.mute} fontSize={12.5} fontFamily={fonts.display} textAnchor="end" dominantBaseline="middle">
                 {row.label.length > 16 ? row.label.slice(0, 15) + '…' : row.label}
               </text>
               {cols.map((col, j) => {
@@ -74,7 +74,7 @@ export function ConditionHeatmap({ data }: Props) {
                       x={labelL + j * cellW + (cellW - 3) / 2}
                       y={labelT + i * cellH + (cellH - 3) / 2}
                       fill={c.bone}
-                      fontSize={12}
+                      fontSize={13}
                       fontFamily={fonts.mono}
                       textAnchor="middle"
                       dominantBaseline="middle"
