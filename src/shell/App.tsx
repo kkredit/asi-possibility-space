@@ -26,7 +26,7 @@ import type { Beliefs } from '@shell/compute/jobs';
 import { c, fonts } from '@shell/theme';
 import { EVDistribution } from '@viz/EVDistribution';
 import { ScenarioTable } from '@viz/ScenarioTable';
-import { ScenarioThreads, threadHighlightKeys } from '@shell/ScenarioThreads';
+import { ScenarioThreads, threadLabelsByKey } from '@shell/ScenarioThreads';
 import { ParallelCoordinates } from '@viz/ParallelCoordinates';
 import { EvaluatorDiff, type DiffPoint } from '@viz/EvaluatorDiff';
 import { ModelLadder, type LadderRow } from '@viz/ModelLadder';
@@ -182,7 +182,7 @@ export function App() {
     [credences, weights, evaluator, pins, jointProbability],
   );
   // Scenario keys that a published thread maps to (static — content-derived).
-  const threadKeys = useMemo(() => threadHighlightKeys(), []);
+  const threadLabels = useMemo(() => threadLabelsByKey(), []);
   // Tab-gated memos: only the active tab's expensive derived data is computed, so
   // dragging a belief slider re-runs the headline analysis plus ONE tab's work —
   // not the ranking + scatter + ladder for tabs that aren't visible.
@@ -333,7 +333,7 @@ export function App() {
                   <ScenarioTable
                     scenarios={analysis.scenarios}
                     factors={dataset.factors}
-                    isHighlighted={(sc) => threadKeys.has(scenarioKey(sc.scenario))}
+                    publishedAs={(sc) => threadLabels.get(scenarioKey(sc.scenario)) ?? []}
                   />
                 </Panel>
                 {dataset.scenarioThreads?.length ? (

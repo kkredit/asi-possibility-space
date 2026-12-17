@@ -3,6 +3,7 @@ import {
   alpha,
   Box,
   Chip,
+  Link,
   Stack,
   Table,
   TableBody,
@@ -24,8 +25,8 @@ interface Props {
   scenarios: EvaluatedScenario[];
   factors: Factor[];
   limit?: number;
-  /** Tint predicate — true for cells a published thread maps to (ScenarioThreads). */
-  isHighlighted?: (s: EvaluatedScenario) => boolean;
+  /** The published scenarios mapped to a cell; such rows are tinted and link to them. */
+  publishedAs?: (s: EvaluatedScenario) => { name: string; url: string }[];
 }
 
 function stateLabel(factor: Factor, stateId: string): string {
@@ -41,7 +42,7 @@ const metricOf: Record<SortKey, (s: EvaluatedScenario) => number> = {
 const DEFAULT_DIR: Record<SortKey, SortDir> = { probability: 'desc', scalar: 'asc', contribution: 'desc' };
 
 /** Sortable, truncated table of the most relevant scenarios. */
-export function ScenarioTable({ scenarios, factors, limit = 25, isHighlighted }: Props) {
+export function ScenarioTable({ scenarios, factors, limit = 25, publishedAs }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('probability');
   const [sortDir, setSortDir] = useState<SortDir>(DEFAULT_DIR.probability);
 
@@ -84,7 +85,8 @@ export function ScenarioTable({ scenarios, factors, limit = 25, isHighlighted }:
           </TableHead>
           <TableBody>
             {shown.map((s) => {
-              const highlighted = isHighlighted?.(s) ?? false;
+              const published = publishedAs?.(s) ?? [];
+              const highlighted = published.length > 0;
               return (
                 <TableRow
                   key={factors.map((f) => s.scenario[f.id]).join('|')}
@@ -114,6 +116,18 @@ export function ScenarioTable({ scenarios, factors, limit = 25, isHighlighted }:
                     </Box>
                   </TableCell>
                   <TableCell>
+                    {published.map((p) => (
+                      <Link
+                        key={p.name}
+                        href={p.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        underline="hover"
+                        sx={{ display: 'block', width: 'fit-content', fontFamily: fonts.display, fontSize: '0.74rem', letterSpacing: '0.03em', color: c.accent, mb: 0.5 }}
+                      >
+                        Published as {p.name} ↗
+                      </Link>
+                    ))}
                     <Stack
                       direction="row"
                       spacing={0.5}

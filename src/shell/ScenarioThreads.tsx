@@ -9,11 +9,16 @@ import { useBeliefs } from '@shell/store';
 import { fmtSigned } from '@viz/text';
 import { c, fonts, valueColor } from '@shell/theme';
 
-/** Keys of every scenario a thread maps to — for tinting the rows below. */
-export function threadHighlightKeys(): Set<string> {
-  const keys = new Set<string>();
-  for (const th of dataset.scenarioThreads ?? []) for (const sc of th.scenarios) keys.add(scenarioKey(sc));
-  return keys;
+/** Scenario key → the published threads mapped to it, named "source: title" with their link. */
+export function threadLabelsByKey(): Map<string, { name: string; url: string }[]> {
+  const labels = new Map<string, { name: string; url: string }[]>();
+  for (const th of dataset.scenarioThreads ?? []) {
+    for (const sc of th.scenarios) {
+      const key = scenarioKey(sc);
+      labels.set(key, [...(labels.get(key) ?? []), { name: `${th.source}: ${th.title}`, url: th.url }]);
+    }
+  }
+  return labels;
 }
 
 /** One outcome word for a mapped cell, from its value bands (mirrors the headline). */

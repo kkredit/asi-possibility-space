@@ -152,7 +152,7 @@ const factorDefs: { [F in KnownFactorId]: FactorDef<F> } = {
     kind: 'objective',
     question: 'If a misaligned ASI takes over, does it exterminate us, or keep us disempowered?',
     description:
-      'Conditional on an uncontained misaligned takeover (the doom corner, or a controlled system that was deceptive and slipped its leash), whether the system exterminates humanity (we are made of useful atoms; leaving rivals alive is risky) or merely subjugates it (keeping humans costs the system almost nothing: pets, curiosities, trade norms, remnants of partial alignment). One of the sharpest documented cruxes between doom pictures: "everyone dies" versus "alive but permanently disempowered". Moot in worlds with no takeover.',
+      'Conditional on an uncontained misaligned takeover (the doom corner, or a controlled system that was deceptive and slipped its leash), whether the system exterminates humanity (we are made of useful atoms; leaving rivals alive is risky) or merely subjugates it (keeping humans costs the system almost nothing: pets, curiosities, trade norms, remnants of partial alignment). One of the sharpest documented cruxes between doom pictures: "everyone dies" versus "alive but permanently disempowered". Subjugation is scored as one average case, always better than extinction: the model does not separate a comfortable captivity from one worse than death. Moot in worlds with no takeover.',
     states: {
       extinction: { label: 'Extinction', blurb: 'the takeover ends us: atoms, rivals, or indifference' },
       subjugation: { label: 'Subjugation', blurb: 'humanity persists, permanently disempowered' },
