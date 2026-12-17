@@ -1261,7 +1261,7 @@ export const presets: KnownPreset[] = [
       'Powerful AI by 2026–27 and enormously high-variance: ~25% it goes really badly, ~75% really well; alignment is unsolved but probably tractable with urgent work, and the upside is worth fighting for.',
     pdoom: '~25% bad · ~75% very good',
     reconciliation:
-      'Their stated ~25% bad pins the level, read as the catastrophe TOTAL: the model splits it into extinction and alive-but-disempowered mass roughly evenly (Core Views does not adjudicate severity). Their high-accuracy positions (interpretability optimism, sleeper-agents-informed caution) are kept exactly.',
+      'Their stated ~25% bad pins the level, read as the catastrophe TOTAL: the model puts about a third of it on extinction and the rest on alive-but-disempowered outcomes. Core Views does not adjudicate severity, and Amodei has said the chance of AI killing everyone within a decade is much lower than 10%. Their high-accuracy positions (interpretability optimism, sleeper-agents-informed caution) are kept exactly.',
     credences: {
       orthogonality: { holds: 0.65, fails: 0.35 },
       tractability: { easy: 0.2, hard: 0.65, nearImpossible: 0.15 },
@@ -1272,7 +1272,7 @@ export const presets: KnownPreset[] = [
       controlDeployed: { yes: 0.6, no: 0.4 },
       coordination: { regime: 0.4, none: 0.6 },
       deception: { deceptive: 0.35, faithful: 0.65 },
-      takeoverSeverity: { extinction: 0.45, subjugation: 0.55 },
+      takeoverSeverity: { extinction: 0.3, subjugation: 0.7 },
     },
     subCredences: {
       interpLegibility: { legible: 0.405, partially: 0.493, opaque: 0.102 },
